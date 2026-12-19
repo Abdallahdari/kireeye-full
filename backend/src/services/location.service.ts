@@ -25,6 +25,16 @@ export async function seedCities(): Promise<void> {
   logger.info(`[locations] Added ${SEED_CITIES.length} starting cities`);
 }
 
+/**
+ * City names by lowercase key, kept in memory: resolveCityName runs on every
+ * sign-up and every new listing, and the list only changes when an admin edits it.
+ */
+let cityNames: Map<string, string> | null = null;
+
+function forgetCityNames(): void {
+  cityNames = null;
+}
+
 export async function listCities(): Promise<ICity[]> {
   const cities = await City.find().collation({ locale: "en", strength: 2 }).sort({ name: 1 });
   for (const city of cities) city.neighborhoods.sort(byName);
@@ -33,9 +43,13 @@ export async function listCities(): Promise<ICity[]> {
 
 /** Returns the city's stored spelling, or a 400 if it isn't on the list. */
 export async function resolveCityName(name: string): Promise<string> {
-  const city = await City.findOne({ nameKey: key(name) }).select("name");
-  if (!city) throw new AppError("Please choose a city from the list", 400);
-  return city.name;
+  if (!cityNames) {
+    const cities = await City.find().select("name nameKey").lean();
+    cityNames = new Map(cities.map((c) => [c.nameKey, c.name]));
+  }
+  const cityName = cityNames.get(key(name));
+  if (!cityName) throw new AppError("Please choose a city from the list", 400);
+  return cityName;
 }
 
 export async function createCity(name: string): Promise<ICity> {
@@ -43,13 +57,16 @@ export async function createCity(name: string): Promise<ICity> {
   if (await City.exists({ nameKey: key(trimmed) })) {
     throw new AppError(`${trimmed} is already on the list`, 409);
   }
-  return City.create({ name: trimmed, nameKey: key(trimmed), neighborhoods: [] });
+  const city = await City.create({ name: trimmed, nameKey: key(trimmed), neighborhoods: [] });
+  forgetCityNames();
+  return city;
 }
 
 /** Removes a city from the pick lists. Existing users and listings keep the name they have. */
 export async function deleteCity(id: string): Promise<void> {
   const city = await City.findByIdAndDelete(id);
   if (!city) throw new AppError("City not found", 404);
+  forgetCityNames();
 }
 
 export async function addNeighborhood(id: string, name: string): Promise<ICity> {

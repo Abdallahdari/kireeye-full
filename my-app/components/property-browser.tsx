@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { BedDouble, Building2, DollarSign, MapPin, Navigation, Search, X } from "lucide-react";
 import { PropertyCard } from "@/components/property-card";
 import { PropertyGridSkeleton } from "@/components/property-card-skeleton";
@@ -40,7 +40,6 @@ function toNumber(value: string | null): number | undefined {
  */
 export function PropertyBrowser() {
   const { t } = useLanguage();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
@@ -100,7 +99,9 @@ export function PropertyBrowser() {
 
   function navigate(params: URLSearchParams) {
     const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // Results are fetched in the browser, so only the URL needs to change: pushState
+    // skips the server re-render that router.push would wait for on every filter.
+    window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

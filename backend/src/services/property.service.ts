@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { FilterQuery } from "mongoose";
+import { FilterQuery, PipelineStage, Types, isValidObjectId } from "mongoose";
 import { Property, IProperty, MAX_PROPERTY_IMAGES } from "../models/Property";
 import { User, IUser } from "../models/User";
 import { AppError } from "../utils/AppError";
@@ -17,8 +17,49 @@ import { logger } from "../utils/logger";
 export const PUBLIC_OWNER_FIELDS = "firstName lastName phone";
 export const ADMIN_OWNER_FIELDS = "firstName lastName email phone city role isActive";
 
+/**
+ * The database is a network hop away, so every query costs a round trip.
+ * Suspended accounts change rarely: keep their ids in memory for a short while
+ * (and drop them at once when an admin changes an account's status) instead of
+ * asking for them on every public listing search.
+ */
+const SUSPENDED_CACHE_MS = 60_000;
+let suspendedOwners: { ids: Types.ObjectId[]; at: number } | null = null;
+
+async function suspendedOwnerIds(): Promise<Types.ObjectId[]> {
+  if (suspendedOwners && Date.now() - suspendedOwners.at < SUSPENDED_CACHE_MS) {
+    return suspendedOwners.ids;
+  }
+  const ids = (await User.find({ isActive: false }).distinct("_id")) as Types.ObjectId[];
+  suspendedOwners = { ids, at: Date.now() };
+  return ids;
+}
+
+/** Call after an account is suspended or reactivated. */
+export function forgetSuspendedOwners(): void {
+  suspendedOwners = null;
+}
+
+/** $lookup stages that replace `owner` with the chosen user fields (or null), like populate(). */
+function ownerLookup(ownerFields: string): PipelineStage.FacetPipelineStage[] {
+  const project = Object.fromEntries(ownerFields.split(/\s+/).filter(Boolean).map((f) => [f, 1]));
+  return [
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: "owner",
+        foreignField: "_id",
+        as: "owner",
+        pipeline: [{ $project: project }],
+      },
+    },
+    { $set: { owner: { $ifNull: [{ $first: "$owner" }, null] } } },
+    { $unset: "__v" },
+  ];
+}
+
 export async function createProperty(
-  ownerId: string,
+  owner: IUser,
   input: CreatePropertyInput,
   files: Express.Multer.File[]
 ): Promise<IProperty> {
@@ -32,13 +73,16 @@ export async function createProperty(
   const city = await resolveCityName(input.city);
 
   const property = await Property.create({
-    owner: ownerId,
+    owner: owner._id,
     ...input,
     city,
     images: files.map((f) => propertyImageUrl(f.filename)),
   });
 
-  return property.populate("owner", PUBLIC_OWNER_FIELDS);
+  // The poster is the signed-in user we already loaded: no need to query for them again.
+  const json = property.toJSON() as unknown as Record<string, unknown>;
+  json.owner = { _id: owner._id, firstName: owner.firstName, lastName: owner.lastName, phone: owner.phone };
+  return json as unknown as IProperty;
 }
 
 export interface PropertyFilterOptions {
@@ -67,9 +111,10 @@ async function buildPropertyFilter(options: PropertyFilterOptions): Promise<Filt
   const conditions: FilterQuery<IProperty>[] = [];
 
   if (options.ownerId) {
-    conditions.push({ owner: options.ownerId });
+    // An ObjectId, not a string: aggregation pipelines don't cast types the way find() does.
+    conditions.push({ owner: new Types.ObjectId(options.ownerId) });
   } else if (options.excludeSuspendedOwners) {
-    const suspendedIds = await User.find({ isActive: false }).distinct("_id");
+    const suspendedIds = await suspendedOwnerIds();
     if (suspendedIds.length > 0) conditions.push({ owner: { $nin: suspendedIds } });
   }
 
@@ -134,14 +179,23 @@ export async function listProperties(options: ListPropertiesOptions) {
   const limit = options.limit ?? 12;
   const filter = await buildPropertyFilter(options);
 
-  const [properties, total] = await Promise.all([
-    Property.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate("owner", options.ownerFields),
-    Property.countDocuments(filter),
+  // One round trip for the page, its posters and the total count.
+  const [result] = await Property.aggregate<{ properties: IProperty[]; total: { n: number }[] }>([
+    { $match: filter },
+    {
+      $facet: {
+        properties: [
+          { $sort: { createdAt: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          ...ownerLookup(options.ownerFields),
+        ],
+        total: [{ $count: "n" }],
+      },
+    },
   ]);
+  const properties = result?.properties ?? [];
+  const total = result?.total[0]?.n ?? 0;
 
   return { properties, total, page, limit, pages: Math.ceil(total / limit) };
 }
@@ -216,15 +270,21 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
 
 /** A single listing for the public site; hidden if its owner is suspended. */
 export async function getPublicProperty(id: string): Promise<IProperty> {
-  const property = await Property.findById(id).populate<{ owner: IUser | null }>("owner", `${PUBLIC_OWNER_FIELDS} isActive`);
+  if (!isValidObjectId(id)) {
+    throw new AppError("Listing not found", 404);
+  }
+  // The listing and its poster in one round trip.
+  const [property] = await Property.aggregate<{ owner: (Record<string, unknown> & { isActive?: boolean }) | null }>([
+    { $match: { _id: new Types.ObjectId(id) } },
+    ...ownerLookup(`${PUBLIC_OWNER_FIELDS} isActive`),
+  ]);
   if (!property || !property.owner || !property.owner.isActive) {
     throw new AppError("Listing not found", 404);
   }
 
   // isActive was only needed for the check above.
-  const json = property.toJSON() as unknown as { owner: Record<string, unknown> };
-  delete json.owner.isActive;
-  return json as unknown as IProperty;
+  delete property.owner.isActive;
+  return property as unknown as IProperty;
 }
 
 /** Owners can delete their own listings; SUPER_ADMIN can delete any. */

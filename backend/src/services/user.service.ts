@@ -4,6 +4,7 @@ import { Report } from "../models/Report";
 import { deletePropertyImages } from "../middleware/upload";
 import { AppError } from "../utils/AppError";
 import { logger } from "../utils/logger";
+import { forgetSuspendedOwners } from "./property.service";
 import { Role, BusinessApprovalStatus } from "../types";
 
 interface ListUsersOptions {
@@ -55,6 +56,7 @@ export async function updateUserStatus(
 
   user.isActive = isActive;
   await user.save();
+  forgetSuspendedOwners();
   return user;
 }
 

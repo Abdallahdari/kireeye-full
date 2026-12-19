@@ -88,7 +88,7 @@ export function PropertyDetail({ property }: { property: Property }) {
 
         {/* Gallery */}
         <div className="flex flex-col gap-3">
-          <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-zinc-100 sm:aspect-[16/8]">
+          <div className="relative h-64 overflow-hidden rounded-2xl bg-zinc-100 sm:h-80 lg:h-[360px]">
             {/* eslint-disable-next-line @next/next/no-img-element -- served by our own backend via the /api rewrite */}
             <img
               src={property.images[activeImage]}
