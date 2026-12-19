@@ -5,6 +5,7 @@ import { AppError } from "../utils/AppError";
 import { recordAuditLog } from "../services/auditLog.service";
 import { AuditAction } from "../types";
 import * as authService from "../services/auth.service";
+import { sendNewUserAlert } from "../services/mailer.service";
 import { RegisterInput, LoginInput } from "../validators/auth.validators";
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
@@ -19,6 +20,8 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
     userAgent: req.get("user-agent"),
     metadata: { role: user.role },
   });
+
+  sendNewUserAlert(user);
 
   res.status(201).json({
     success: true,

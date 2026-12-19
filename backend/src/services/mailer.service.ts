@@ -6,6 +6,16 @@
 import nodemailer, { Transporter } from "nodemailer";
 import { logger } from "../utils/logger";
 import { env } from "../config/env";
+import {
+  type Email,
+  businessRejectedEmail,
+  businessWelcomeEmail,
+  emailAttachments,
+  escapeHtml,
+  newUserAlertEmail,
+  passwordResetEmail,
+  verificationEmail,
+} from "./emailTemplates";
 
 let transporter: Transporter | null = null;
 
@@ -26,60 +36,39 @@ async function send(to: string, subject: string, text: string, html: string): Pr
     return;
   }
 
-  await transporter.sendMail({ from: env.smtp.from, to, subject, text, html });
+  await transporter.sendMail({ from: env.smtp.from, to, subject, text, html, attachments: emailAttachments });
+}
+
+function deliver(to: string, email: Email, what: string): void {
+  logger.info(`[mailer] ${what} email to ${to}`);
+  send(to, email.subject, email.text, email.html).catch((err) =>
+    logger.error(`[mailer] Failed to send ${what} email to ${to}`, err)
+  );
 }
 
 export function sendVerificationEmail(to: string, verifyUrl: string): void {
-  logger.info(`[mailer] Verification email to ${to}`);
-
-  send(
-    to,
-    "Verify your email — Guryo",
-    `Welcome to Guryo! Verify your email: ${verifyUrl} (expires in 24 hours)`,
-    `<p>Welcome to Guryo! Click below to verify your email address.</p>
-     <p><a href="${verifyUrl}">Verify my email</a></p>
-     <p style="color:#71717a;font-size:13px">This link expires in 24 hours. If you didn't create an account, you can ignore this email.</p>`
-  ).catch((err) => logger.error(`[mailer] Failed to send verification email to ${to}`, err));
+  deliver(to, verificationEmail(verifyUrl), "Verification");
 }
 
 export function sendPasswordResetEmail(to: string, resetUrl: string): void {
-  logger.info(`[mailer] Password reset email to ${to}`);
-
-  send(
-    to,
-    "Reset your password — Guryo",
-    `Reset your password: ${resetUrl} (expires in 1 hour)`,
-    `<p>We received a request to reset your password. Click below to choose a new one.</p>
-     <p><a href="${resetUrl}">Reset my password</a></p>
-     <p style="color:#71717a;font-size:13px">This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>`
-  ).catch((err) => logger.error(`[mailer] Failed to send password reset email to ${to}`, err));
+  deliver(to, passwordResetEmail(resetUrl), "Password reset");
 }
 
-export function sendBusinessApprovalEmail(to: string, approved: boolean): void {
-  logger.info(`[mailer] Business ${approved ? "approval" : "rejection"} email to ${to}`);
-
-  const subject = approved
-    ? "Your business account is approved — Guryo"
-    : "Update on your business registration — Guryo";
-  const text = approved
-    ? "Good news — your business account has been approved. You can now log in."
-    : "Your business registration wasn't approved. Contact support if you have questions.";
-
-  send(
-    to,
-    subject,
-    text,
-    `<p>${text}</p>`
-  ).catch((err) => logger.error(`[mailer] Failed to send business approval email to ${to}`, err));
+export function sendBusinessApprovalEmail(
+  user: { email: string; firstName: string; lastName: string },
+  approved: boolean
+): void {
+  deliver(
+    user.email,
+    approved ? businessWelcomeEmail(user) : businessRejectedEmail(user),
+    approved ? "Business welcome" : "Business rejection"
+  );
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+/** Tells the site owner about every new sign-up (businesses need their approval). */
+export function sendNewUserAlert(user: Parameters<typeof newUserAlertEmail>[0]): void {
+  const to = env.superAdmin.email ?? env.contactEmail;
+  if (to) deliver(to, newUserAlertEmail(user), "New sign-up alert");
 }
 
 export function sendContactMessage(input: {

@@ -93,10 +93,7 @@ export default function Home() {
     <div className="flex flex-1 flex-col">
       <HeroSlider>
         <div className="mx-auto flex max-w-6xl flex-col items-center text-center">
-          <span className="rounded-full bg-white/15 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-white ring-1 ring-white/30 backdrop-blur">
-            {t("home.badge")}
-          </span>
-          <h1 className="mt-6 max-w-2xl text-4xl font-semibold tracking-tight text-white drop-shadow sm:text-5xl">
+          <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-white drop-shadow sm:text-5xl">
             {t("home.title")}
           </h1>
           <p className="mt-4 max-w-xl text-lg text-zinc-100">{t("home.subtitle")}</p>

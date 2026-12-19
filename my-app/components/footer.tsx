@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "./language-provider";
-import { POPULAR_CITIES, SITE_CONTACT } from "@/lib/site";
+import { POPULAR_CITIES, SITE_CONTACT, SITE_DEVELOPER } from "@/lib/site";
 import { Logo } from "@/components/logo";
 
 
@@ -110,6 +110,17 @@ export function Footer() {
         <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-xs text-[#9FB3C8] md:flex-row md:items-center md:justify-between">
           <p>{t("footer.rights", { year: new Date().getFullYear() })}</p>
           <p>{t("footer.madeIn")}</p>
+          <p>
+            Developed by{" "}
+            <a
+              href={SITE_DEVELOPER.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${focusRing} font-medium text-[#C9D6E3] underline-offset-4 transition-colors hover:text-white hover:underline`}
+            >
+              {SITE_DEVELOPER.name}
+            </a>
+          </p>
         </div>
       </div>
     </footer>

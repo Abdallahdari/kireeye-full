@@ -83,7 +83,7 @@ export const updateBusinessApproval = asyncHandler(async (req: Request, res: Res
   const { status } = req.body as { status: BusinessApprovalStatus };
   const user = await userService.updateBusinessApproval(req.params.id, status, req.user._id.toString());
 
-  sendBusinessApprovalEmail(user.email, status === BusinessApprovalStatus.APPROVED);
+  sendBusinessApprovalEmail(user, status === BusinessApprovalStatus.APPROVED);
 
   await recordAuditLog({
     actor: req.user._id,

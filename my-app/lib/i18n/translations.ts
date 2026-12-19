@@ -54,7 +54,6 @@ const en = {
     noMatches: "No matches",
   },
   home: {
-    badge: "Booking management, simplified",
     title: "Find your next stay, or manage the ones you host",
     subtitle:
       "Guryo connects tenants looking for a place with businesses that have one to offer — with bookings, roles, and accounts handled for you.",
@@ -71,8 +70,7 @@ const en = {
     howItWorksTitle: "How renting works",
     howItWorksIntro: "Finding a home on Guryo takes three steps, and you deal with the property business directly.",
     stepOf: "Step {n} of {total}",
-    howItWorksImageAlt: "A smiling mother carrying her baby at a market in Mogadishu",
-    howItWorksImageCredit: "Mogadishu. Photo by Abdulkadir Hiraabe",
+    howItWorksImageAlt: "A modern white two-storey villa with large windows beside a swimming pool",
     step1Title: "Search by area and budget",
     step1Body: "Filter homes by city, neighbourhood, monthly rent and number of rooms.",
     step2Title: "Check the listing",
@@ -112,7 +110,6 @@ const en = {
     madeIn: "Made with care in Mogadishu",
   },
   contact: {
-    badge: "Contact us",
     title: "Talk to the Guryo team",
     subtitle: "Questions about renting, listing your property or your account? Send us a message and our team will get back to you.",
     emailUs: "Email us",
@@ -331,7 +328,7 @@ const en = {
       },
       businessApprovals: {
         title: "Business approvals",
-        subtitle: "New business accounts can't log in until you approve them.",
+        subtitle: "New business accounts can't log in until you approve them. Approving sends them a welcome email.",
         filterPending: "Pending",
         filterApproved: "Approved",
         filterRejected: "Rejected",
@@ -773,7 +770,6 @@ const so: typeof en = {
     noMatches: "Wax la helay ma jiro",
   },
   home: {
-    badge: "Maaraynta buugsiga, si fudud",
     title: "Hel meesha aad ku hoyan doonto, ama maamul kuwaad martida u tahay",
     subtitle:
       "Guryo waxay isku xirtaa dadka raadinaya meel iyo ganacsiyada leh guryo la siin karo — buugsiga, doorka, iyo akoonnada waa lagu maareeyaa.",
@@ -790,8 +786,7 @@ const so: typeof en = {
     howItWorksTitle: "Sida kiraysigu u shaqeeyo",
     howItWorksIntro: "Helitaanka guri Guryo waa saddex tallaabo, adigoo si toos ah ula macaamilaya ganacsiga hantida leh.",
     stepOf: "Tallaabada {n} ee {total}",
-    howItWorksImageAlt: "Hooyo dhoolla caddaynaysa oo sidata ilmaheeda suuq ku yaal Muqdisho",
-    howItWorksImageCredit: "Muqdisho. Sawirka: Abdulkadir Hiraabe",
+    howItWorksImageAlt: "Guri casri ah oo cad, laba dabaq leh, daaqado waaweyn leh, barkad dabaal ah agteeda",
     step1Title: "Ku raadi goob iyo miisaaniyad",
     step1Body: "Ku kala shaandhee guryaha magaalo, xaafad, kirada bishii iyo tirada qolalka.",
     step2Title: "Eeg faahfaahinta liiska",
@@ -831,7 +826,6 @@ const so: typeof en = {
     madeIn: "Si daryeel leh loogu sameeyay Muqdisho",
   },
   contact: {
-    badge: "Nala soo xiriir",
     title: "La hadal kooxda Guryo",
     subtitle: "Su'aalo ku saabsan kiraysiga, dhigista hantidaada ama akoonkaaga? Noo soo dir fariin, kooxdayaduna way kuu soo jawaabi doontaa.",
     emailUs: "Iimayl noo soo dir",
@@ -1050,7 +1044,7 @@ const so: typeof en = {
       },
       businessApprovals: {
         title: "Ansixinta Ganacsiyada",
-        subtitle: "Akoonnada ganacsiga cusub gali kari maayaan ilaa aad ansixiso.",
+        subtitle: "Akoonnada ganacsiga cusub gali kari maayaan ilaa aad ansixiso. Oggolaanshuhu wuxuu u dirayaa email soo dhaweyn ah.",
         filterPending: "Sugaya",
         filterApproved: "La ansixiyay",
         filterRejected: "La diiday",

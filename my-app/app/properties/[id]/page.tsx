@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description: property.description.slice(0, 160),
+    alternates: { canonical: `/properties/${property._id}` },
     openGraph: { title, images: property.images.slice(0, 1) },
   };
 }

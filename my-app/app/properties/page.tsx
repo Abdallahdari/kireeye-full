@@ -5,8 +5,10 @@ import { PropertyBrowser } from "@/components/property-browser";
 import { PropertyGridSkeleton } from "@/components/property-card-skeleton";
 
 export const metadata: Metadata = {
-  title: "Properties for rent and sale — Guryo",
-  description: "Browse homes and apartments for rent or sale, posted by verified businesses.",
+  title: "Houses for rent and sale in Somalia — Guryo kiro",
+  description:
+    "Browse houses and apartments for rent (kiro) or sale in Mogadishu, Hargeisa, Garowe, Kismayo and more, posted by approved businesses on Guryo.",
+  alternates: { canonical: "/properties" },
 };
 
 export default function PropertiesPage() {

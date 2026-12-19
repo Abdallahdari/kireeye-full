@@ -139,3 +139,15 @@ body {
   color: #16202b;
   font-weight: 600;
 }
+
+/* Hero slider: the visible photo drifts in slowly while it is on screen. */
+@keyframes hero-drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+.hero-slider .swiper-slide-active .hero-slide-photo {
+  animation: hero-drift 7s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-slider .swiper-slide-active .hero-slide-photo { animation: none; }
+}
