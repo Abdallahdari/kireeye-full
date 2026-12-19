@@ -5,8 +5,8 @@ import { PropertyBrowser } from "@/components/property-browser";
 import { PropertyGridSkeleton } from "@/components/property-card-skeleton";
 
 export const metadata: Metadata = {
-  title: "Properties for rent — Kireeye",
-  description: "Browse homes and apartments for rent posted by verified businesses.",
+  title: "Properties for rent and sale — Guryo",
+  description: "Browse homes and apartments for rent or sale, posted by verified businesses.",
 };
 
 export default function PropertiesPage() {

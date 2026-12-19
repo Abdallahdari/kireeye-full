@@ -7,9 +7,8 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      # MONGODB_URI comes from backend/.env (Atlas) — no override here, so
-      # Docker Compose and `npm run dev` always talk to the same database.
-      CLIENT_URL: http://localhost:3000
+      # MONGODB_URI and CLIENT_URL come from backend/.env — no override here, so
+      # Docker Compose and `npm run dev` always use the same config.
       UPLOAD_DIR: /app/uploads
     volumes:
       # Listing images live on disk, so persist them across rebuilds.

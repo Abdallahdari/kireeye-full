@@ -96,3 +96,41 @@ export const updateBusinessApproval = asyncHandler(async (req: Request, res: Res
 
   res.status(200).json({ success: true, message: "Business approval updated", data: { user } });
 });
+
+export const getUserListingsCount = asyncHandler(async (req: Request, res: Response) => {
+  const count = await userService.countUserListings(req.params.id);
+  res.status(200).json({ success: true, data: { count } });
+});
+
+export const deleteUser = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new AppError("Authentication required", 401);
+  }
+
+  const { user, deletedListings, deletedReports } = await userService.deleteUser(
+    req.params.id,
+    req.user._id.toString()
+  );
+
+  await recordAuditLog({
+    actor: req.user._id,
+    action: AuditAction.USER_DELETED,
+    targetUser: user._id,
+    ip: req.ip,
+    userAgent: req.get("user-agent"),
+    // The account is gone, so keep who it was in the log.
+    metadata: {
+      email: user.email,
+      name: `${user.firstName} ${user.lastName}`,
+      role: user.role,
+      deletedListings,
+      deletedReports,
+    },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "User deleted",
+    data: { deletedListings, deletedReports },
+  });
+});

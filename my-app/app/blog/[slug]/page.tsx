@@ -8,9 +8,9 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await getBlogPost(slug);
-  if (!post) return { title: "Post not found — Kireeye" };
+  if (!post) return { title: "Post not found — Guryo" };
 
-  const title = `${post.title} — Kireeye`;
+  const title = `${post.title} — Guryo`;
   return {
     title,
     description: post.excerpt,

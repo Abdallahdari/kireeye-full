@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Building2, CalendarCheck, CheckCircle2, Circle, CreditCard, ShieldCheck, UserCircle } from "lucide-react";
+import { ArrowRight, Building2, CalendarCheck, CheckCircle2, Circle, ShieldCheck, UserCircle } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { RecentListings } from "@/components/dashboard/recent-listings";
@@ -49,7 +49,6 @@ export function BusinessOverview({ user }: { user: User }) {
   const quickActions = [
     { label: t("dashboard.business.overview.actionCompleteProfile"), href: "/dashboard/business/profile", icon: UserCircle },
     { label: t("dashboard.business.overview.actionViewListings"), href: "/dashboard/business/listings", icon: Building2 },
-    { label: t("dashboard.business.overview.actionBilling"), href: "/dashboard/business/billing", icon: CreditCard },
   ];
 
   return (

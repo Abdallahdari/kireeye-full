@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { AuthCard } from "@/components/ui/auth-card";
-import { Field } from "@/components/ui/input";
+import { Mail } from "lucide-react";
+import { AuthInput, AuthSplit, PasswordField, authButtonClass } from "@/components/ui/auth-split";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useAuth } from "@/components/auth-provider";
@@ -39,47 +40,55 @@ function LoginFormFields() {
   }
 
   return (
-    <AuthCard title={t("auth.login.title")} subtitle={t("auth.login.subtitle")}>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <AuthSplit
+      title={t("auth.login.title")}
+      subtitle={t("auth.login.subtitle")}
+      photos={[{ src: "/hero/hero-2.jpg", title: t("auth.login.photoTitle"), body: t("auth.login.photoBody") }]}
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {error && <Alert variant="error">{error}</Alert>}
 
-        <Field
+        <AuthInput
           label={t("auth.login.email")}
+          icon={Mail}
           type="email"
           name="email"
           autoComplete="email"
+          placeholder={t("auth.login.emailPlaceholder")}
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <Field
-          label={t("auth.login.password")}
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-
-        <div className="flex justify-end">
-          <Link href="/forgot-password" className="text-sm font-medium text-rose-600 hover:text-rose-700">
+        <div className="flex flex-col gap-3">
+          <PasswordField
+            label={t("auth.login.password")}
+            name="password"
+            autoComplete="current-password"
+            placeholder={t("auth.login.passwordPlaceholder")}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Link
+            href="/forgot-password"
+            className="self-end text-sm font-semibold text-rose-600 underline-offset-4 hover:text-rose-700 hover:underline"
+          >
             {t("auth.login.forgotPassword")}
           </Link>
         </div>
 
-        <Button type="submit" loading={loading} className="mt-2 w-full">
+        <Button type="submit" loading={loading} className={cn(authButtonClass, "mt-2")}>
           {t("auth.login.submit")}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-zinc-500">
+      <p className="mt-8 text-center text-sm text-zinc-600">
         {t("auth.login.noAccount")}{" "}
-        <Link href="/register" className="font-medium text-rose-600 hover:text-rose-700">
+        <Link href="/register" className="font-semibold text-rose-600 underline-offset-4 hover:text-rose-700 hover:underline">
           {t("auth.login.signUp")}
         </Link>
       </p>
-    </AuthCard>
+    </AuthSplit>
   );
 }
 

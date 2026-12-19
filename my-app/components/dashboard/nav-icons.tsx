@@ -1,9 +1,9 @@
 import {
   Building2,
   CalendarCheck,
-  CreditCard,
   Flag,
   LayoutDashboard,
+  MapPin,
   Newspaper,
   ShieldCheck,
   Sparkles,
@@ -24,7 +24,7 @@ export const navIcons = {
   listings: Building2,
   bookings: CalendarCheck,
   report: Flag,
-  billing: CreditCard,
+  locations: MapPin,
   comingSoon: Sparkles,
   blog: Newspaper,
 } as const;

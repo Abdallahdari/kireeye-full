@@ -1,6 +1,7 @@
-// Cities users pick from at registration and when posting a listing. Kept in
-// sync with my-app/lib/locations.ts — stored values are these exact strings.
-export const SOMALI_CITIES = [
+// The starting list of cities (and Mogadishu's districts). On first start, when
+// the cities collection is empty, these are copied into the database; after
+// that admins manage cities and neighborhoods from the dashboard.
+export const SEED_CITIES = [
   "Mogadishu",
   "Afgooye",
   "Baidoa",
@@ -19,6 +20,24 @@ export const SOMALI_CITIES = [
   "Kismayo",
   "Las Anod",
   "Marka",
-] as const;
+];
 
-export type SomaliCity = (typeof SOMALI_CITIES)[number];
+export const SEED_MOGADISHU_DISTRICTS = [
+  "Abdiaziz",
+  "Bondhere",
+  "Daynile",
+  "Dharkenley",
+  "Hamar Jajab",
+  "Hamar Weyne",
+  "Hawl-Wadaag",
+  "Heliwaa",
+  "Hodan",
+  "Kaaraan",
+  "Kaxda",
+  "Shangani",
+  "Shibis",
+  "Waberi",
+  "Wadajir",
+  "Wardhigley",
+  "Yaqshid",
+];

@@ -207,4 +207,43 @@ router.patch(
   userController.updateBusinessApproval
 );
 
+/**
+ * @openapi
+ * /users/{id}/listings-count:
+ *   get:
+ *     tags: [Users]
+ *     summary: Number of listings the account has (SUPER_ADMIN only)
+ *     security: [{ cookieAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: "{ count }" }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ */
+router.get("/:id/listings-count", validate(userIdParamsSchema), userController.getUserListingsCount);
+
+/**
+ * @openapi
+ * /users/{id}:
+ *   delete:
+ *     tags: [Users]
+ *     summary: Permanently delete an account with all its listings and related reports (SUPER_ADMIN only)
+ *     security: [{ cookieAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200: { description: "Deleted; returns deletedListings and deletedReports" }
+ *       400: { description: Trying to delete yourself or an admin account }
+ *       401: { $ref: '#/components/responses/Unauthorized' }
+ *       403: { $ref: '#/components/responses/Forbidden' }
+ *       404: { $ref: '#/components/responses/NotFound' }
+ */
+router.delete("/:id", validate(userIdParamsSchema), userController.deleteUser);
+
 export default router;

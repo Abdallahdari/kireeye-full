@@ -2,27 +2,12 @@ import { createApp } from "./app";
 import { connectDatabase } from "./config/db";
 import { env } from "./config/env";
 import { logger } from "./utils/logger";
-import { backfillBilling, sweepBilling } from "./services/billing.service";
-
-const BILLING_SWEEP_INTERVAL_MS = Number(process.env.BILLING_SWEEP_INTERVAL_MS ?? 10 * 60 * 1000);
+import { seedCities } from "./services/location.service";
 
 async function main(): Promise<void> {
   await connectDatabase();
 
-  await backfillBilling();
-  await sweepBilling();
-  // Hides listings once a subscription lapses and fails abandoned payments.
-  setInterval(() => {
-    sweepBilling().catch((err) => logger.error("[billing] Sweep failed", err));
-  }, BILLING_SWEEP_INTERVAL_MS).unref();
-
-  if (env.waafi.mode === "mock") {
-    logger.warn("[billing] WaafiPay is in MOCK mode — payments are simulated, no money moves");
-  } else if (env.waafi.mode === "disabled") {
-    logger.warn("[billing] WaafiPay credentials not set — online payments are disabled");
-  } else {
-    logger.info(`[billing] WaafiPay ${env.waafi.mode} mode`);
-  }
+  await seedCities();
 
   const app = createApp();
 

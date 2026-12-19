@@ -7,6 +7,7 @@ import { AuditAction } from "../types";
 import { CreatePropertyInput } from "../validators/property.validators";
 
 type ListQuery = {
+  listingType?: "RENT" | "SALE";
   city?: string;
   neighborhood?: string;
   minPrice?: number;
@@ -106,7 +107,7 @@ export const exportProperties = asyncHandler(async (req: Request, res: Response)
     metadata: { filters, rows: rowCount - 1 },
   });
 
-  const filename = `kireeye-listings-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `guryo-listings-${new Date().toISOString().slice(0, 10)}.xlsx`;
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
   res.setHeader("Cache-Control", "no-store");

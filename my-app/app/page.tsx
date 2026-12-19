@@ -14,7 +14,8 @@ import { HeroSlider } from "@/components/hero-slider";
 import { HowItWorks } from "@/components/how-it-works";
 import { EmptyState } from "@/components/ui/empty-state";
 import * as api from "@/lib/api-client";
-import { MOGADISHU_DISTRICTS } from "@/lib/locations";
+import { neighborhoodsOf, useCities } from "@/lib/locations";
+import { Combobox, Select } from "@/components/ui/select";
 import type { BlogPost, ComingSoonItem, Property } from "@/lib/types";
 
 const FEATURED_LIMIT = 6;
@@ -22,6 +23,7 @@ const BLOG_LIMIT = 3;
 
 export default function Home() {
   const { t } = useLanguage();
+  const cities = useCities();
   const router = useRouter();
   const [properties, setProperties] = useState<Property[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
@@ -79,7 +81,6 @@ export default function Home() {
   const ownerFacts = [
     { title: t("home.ownersFact1Title"), body: t("home.ownersFact1Body") },
     { title: t("home.ownersFact2Title"), body: t("home.ownersFact2Body") },
-    { title: t("home.ownersFact3Title"), body: t("home.ownersFact3Body") },
   ];
 
   const steps = [
@@ -128,17 +129,12 @@ export default function Home() {
           >
             <label className="flex-1 rounded-xl px-4 py-2 text-left">
               <span className="block text-xs font-semibold text-zinc-400">{t("home.searchWhere")}</span>
-              <input
+              <Combobox
                 name="neighborhood"
-                list="home-districts"
+                variant="bare"
+                suggestions={neighborhoodsOf(cities)}
                 placeholder={t("home.searchWhereValue")}
-                className="w-full bg-transparent text-sm text-zinc-700 outline-none placeholder:text-zinc-500"
               />
-              <datalist id="home-districts">
-                {MOGADISHU_DISTRICTS.map((d) => (
-                  <option key={d} value={d} />
-                ))}
-              </datalist>
             </label>
             <div className="hidden h-8 w-px bg-zinc-100 sm:block" />
             <label className="flex-1 rounded-xl px-4 py-2 text-left">
@@ -155,14 +151,15 @@ export default function Home() {
             <div className="hidden h-8 w-px bg-zinc-100 sm:block" />
             <label className="flex-1 rounded-xl px-4 py-2 text-left">
               <span className="block text-xs font-semibold text-zinc-400">{t("properties.filterRooms")}</span>
-              <select name="minRooms" defaultValue="" className="w-full bg-transparent text-sm text-zinc-700 outline-none">
-                <option value="">{t("properties.anyRooms")}</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {t("properties.roomsPlus", { count: n })}
-                  </option>
-                ))}
-              </select>
+              <Select
+                name="minRooms"
+                variant="bare"
+                defaultValue=""
+                options={[
+                  { value: "", label: t("properties.anyRooms") },
+                  ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: t("properties.roomsPlus", { count: n }) })),
+                ]}
+              />
             </label>
             <button
               type="submit"
@@ -279,7 +276,7 @@ export default function Home() {
                 href="/contact#faq"
                 className="rounded-full border border-[#16202B]/20 px-6 py-3 text-sm font-semibold text-[#16202B] transition-colors hover:border-[#16202B]/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16202B]"
               >
-                {t("home.ownersPricing")}
+                {t("home.ownersFaq")}
               </Link>
             </div>
           </div>

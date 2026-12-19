@@ -6,7 +6,6 @@ import { useLanguage } from "./language-provider";
 import { POPULAR_CITIES, SITE_CONTACT } from "@/lib/site";
 import { Logo } from "@/components/logo";
 
-const PAYMENT_METHODS = ["EVC Plus", "ZAAD", "SAHAL"];
 
 export function Footer() {
   const { t } = useLanguage();
@@ -32,7 +31,6 @@ export function Footer() {
       links: [
         { href: "/register", label: t("nav.listProperty") },
         { href: "/dashboard", label: t("nav.businessDashboard") },
-        { href: "/contact#faq", label: t("nav.pricing") },
       ],
     },
     {
@@ -54,7 +52,7 @@ export function Footer() {
       <div className="mx-auto max-w-6xl px-6">
         <div className="grid gap-12 py-16 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <Link href="/" aria-label="Kireeye home" className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            <Link href="/" aria-label="Guryo home" className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
               <Logo tone="light" />
             </Link>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-[#9FB3C8]">{t("footer.tagline")}</p>
@@ -111,9 +109,6 @@ export function Footer() {
 
         <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-xs text-[#9FB3C8] md:flex-row md:items-center md:justify-between">
           <p>{t("footer.rights", { year: new Date().getFullYear() })}</p>
-          <p>
-            {t("footer.payWith")}: {PAYMENT_METHODS.join(", ")}
-          </p>
           <p>{t("footer.madeIn")}</p>
         </div>
       </div>

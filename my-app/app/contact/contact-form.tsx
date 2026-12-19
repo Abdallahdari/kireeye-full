@@ -7,10 +7,11 @@ import { useLanguage } from "@/components/language-provider";
 import { useAuth } from "@/components/auth-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/input";
 import * as api from "@/lib/api-client";
 
-const TOPICS: api.ContactTopic[] = ["GENERAL", "RENTING", "LISTING", "BILLING", "SUPPORT"];
+const TOPICS: api.ContactTopic[] = ["GENERAL", "RENTING", "LISTING", "SUPPORT"];
 
 function isTopic(value: string | null): value is api.ContactTopic {
   return TOPICS.includes(value as api.ContactTopic);
@@ -101,19 +102,14 @@ export function ContactForm() {
         />
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-zinc-700">{t("contact.topic")}</span>
-          <select
+          <Select
             name="topic"
+            size="sm"
             // Keyed so a ?topic= change (e.g. from the navbar) re-applies the default.
             key={topicParam ?? "GENERAL"}
             defaultValue={isTopic(topicParam) ? topicParam : "GENERAL"}
-            className={`${inputClass} bg-white`}
-          >
-            {TOPICS.map((topic) => (
-              <option key={topic} value={topic}>
-                {t(`contact.topic${topic}`)}
-              </option>
-            ))}
-          </select>
+            options={TOPICS.map((topic) => ({ value: topic, label: t(`contact.topic${topic}`) }))}
+          />
         </label>
       </div>
 

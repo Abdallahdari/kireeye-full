@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Users } from "lucide-react";
+import { Loader2, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -27,6 +27,8 @@ export function ManageUsers({ currentUser }: { currentUser: User }) {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [refreshIndex, setRefreshIndex] = useState(0);
+  const [toDelete, setToDelete] = useState<User | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const roleFilters: { label: string; value: Role | "ALL" }[] = [
     { label: t("dashboard.admin.manageUsers.filterAll"), value: "ALL" },
@@ -109,6 +111,11 @@ export function ManageUsers({ currentUser }: { currentUser: User }) {
           <Alert variant="error">{error}</Alert>
         </div>
       )}
+      {notice && (
+        <div className="p-5 pb-0">
+          <Alert variant="success">{notice}</Alert>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -188,18 +195,39 @@ export function ManageUsers({ currentUser }: { currentUser: User }) {
                     <td className="px-5 py-3 text-zinc-600">
                       {new Date(user.createdAt).toLocaleDateString()}
                     </td>
-                    <td className="px-5 py-3 text-right">
-                      <Button
-                        variant="secondary"
-                        className="px-3 py-1.5 text-xs"
-                        disabled={isSelf || isPending}
-                        loading={isPending}
-                        onClick={() => handleToggleStatus(user)}
-                      >
-                        {user.isActive
-                          ? t("dashboard.admin.manageUsers.suspend")
-                          : t("dashboard.admin.manageUsers.activate")}
-                      </Button>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="secondary"
+                          className="px-3 py-1.5 text-xs"
+                          disabled={isSelf || isPending}
+                          loading={isPending}
+                          onClick={() => handleToggleStatus(user)}
+                        >
+                          {user.isActive
+                            ? t("dashboard.admin.manageUsers.suspend")
+                            : t("dashboard.admin.manageUsers.activate")}
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotice(null);
+                            setToDelete(user);
+                          }}
+                          disabled={isSelf || isPending || user.role === "SUPER_ADMIN"}
+                          title={
+                            user.role === "SUPER_ADMIN" && !isSelf
+                              ? t("dashboard.admin.manageUsers.deleteAdminHint")
+                              : t("dashboard.admin.manageUsers.delete")
+                          }
+                          aria-label={t("dashboard.admin.manageUsers.deleteUser", {
+                            name: `${user.firstName} ${user.lastName}`,
+                          })}
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 text-zinc-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-zinc-200 disabled:hover:bg-transparent disabled:hover:text-zinc-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -223,6 +251,152 @@ export function ManageUsers({ currentUser }: { currentUser: User }) {
           nextLabel={t("common.next")}
         />
       )}
+
+      {toDelete && (
+        <DeleteUserDialog
+          user={toDelete}
+          onClose={() => setToDelete(null)}
+          onDeleted={(deletedListings) => {
+            setNotice(
+              t("dashboard.admin.manageUsers.deleted", {
+                name: `${toDelete.firstName} ${toDelete.lastName}`,
+                count: deletedListings,
+              }),
+            );
+            setToDelete(null);
+            setRefreshIndex((i) => i + 1);
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/**
+ * Confirms a permanent delete. Shows how many listings go with the account,
+ * and asks the admin to type the account's email so it can't be done by a slip.
+ */
+function DeleteUserDialog({
+  user,
+  onClose,
+  onDeleted,
+}: {
+  user: User;
+  onClose: () => void;
+  onDeleted: (deletedListings: number) => void;
+}) {
+  const { t } = useLanguage();
+  const [count, setCount] = useState<number | null>(null);
+  const [typed, setTyped] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirmed = typed.trim().toLowerCase() === user.email.toLowerCase();
+  const name = `${user.firstName} ${user.lastName}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getUserListingsCount(user._id)
+      .then((r) => !cancelled && setCount(r.count))
+      .catch(() => !cancelled && setCount(-1));
+    return () => {
+      cancelled = true;
+    };
+  }, [user._id]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !deleting) onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [deleting, onClose]);
+
+  async function handleDelete() {
+    setDeleting(true);
+    setError(null);
+    try {
+      const result = await api.deleteUser(user._id);
+      onDeleted(result.deletedListings);
+    } catch (err) {
+      setError(err instanceof api.ApiClientError ? err.message : t("dashboard.admin.manageUsers.deleteError"));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/50 p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !deleting) onClose();
+      }}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-user-title"
+        aria-describedby="delete-user-body"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+      >
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600">
+          <Trash2 className="h-5 w-5" />
+        </span>
+        <h2 id="delete-user-title" className="mt-4 text-lg font-semibold text-zinc-900">
+          {t("dashboard.admin.manageUsers.deleteTitle", { name })}
+        </h2>
+        <div id="delete-user-body" className="mt-2 space-y-2 text-sm text-zinc-600">
+          <p>
+            {count === null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {t("dashboard.admin.manageUsers.countingListings")}
+              </span>
+            ) : count > 0 ? (
+              <span className="font-semibold text-red-700">
+                {t("dashboard.admin.manageUsers.deleteListingsWarning", { count })}
+              </span>
+            ) : count === 0 ? (
+              t("dashboard.admin.manageUsers.deleteNoListings")
+            ) : (
+              t("dashboard.admin.manageUsers.deleteListingsUnknown")
+            )}
+          </p>
+          <p>{t("dashboard.admin.manageUsers.deleteBody")}</p>
+        </div>
+
+        <label className="mt-4 flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-zinc-700">
+            {t("dashboard.admin.manageUsers.deleteTypeEmail", { email: user.email })}
+          </span>
+          <input
+            autoFocus
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={user.email}
+            className="rounded-xl border border-zinc-200 px-3.5 py-2.5 text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-red-400 focus:ring-2 focus:ring-red-100"
+          />
+        </label>
+
+        {error && (
+          <div className="mt-4">
+            <Alert variant="error">{error}</Alert>
+          </div>
+        )}
+
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={deleting}>
+            {t("dashboard.admin.manageUsers.cancel")}
+          </Button>
+          <Button
+            className="bg-red-600 hover:bg-red-700"
+            onClick={handleDelete}
+            disabled={!confirmed || count === null}
+            loading={deleting}
+          >
+            {t("dashboard.admin.manageUsers.deleteConfirm")}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }

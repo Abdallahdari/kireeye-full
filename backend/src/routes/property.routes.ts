@@ -4,7 +4,6 @@ import { validate } from "../middleware/validate";
 import { authenticate } from "../middleware/authenticate";
 import { requireRole } from "../middleware/requireRole";
 import { uploadPropertyImages, discardUploadsOnError } from "../middleware/upload";
-import { requirePublishAllowance } from "../controllers/billing.controller";
 import { Role } from "../types";
 import {
   createPropertySchema,
@@ -42,6 +41,9 @@ const router = Router();
  *         name: minRooms
  *         schema: { type: integer }
  *       - in: query
+ *         name: listingType
+ *         schema: { type: string, enum: [RENT, SALE] }
+ *       - in: query
  *         name: page
  *         schema: { type: integer, minimum: 1, default: 1 }
  *       - in: query
@@ -59,16 +61,23 @@ const router = Router();
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [city, neighborhood, description, phone, rooms, bathrooms, price, deposit, images]
+ *             required: [city, neighborhood, description, phone, rooms, bathrooms, price, images]
  *             properties:
+ *               listingType: { type: string, enum: [RENT, SALE], default: RENT }
  *               city: { type: string }
  *               neighborhood: { type: string }
  *               description: { type: string }
  *               phone: { type: string, example: "+252612345678" }
  *               rooms: { type: integer }
  *               bathrooms: { type: integer }
- *               price: { type: number, description: Monthly rent in USD }
- *               deposit: { type: number, description: Security deposit in USD }
+ *               price: { type: number, description: Monthly rent (RENT) or asking price (SALE) in USD }
+ *               deposit: { type: number, description: Security deposit in USD; required for RENT, ignored for SALE }
+ *               sizeSqm: { type: number, description: Optional floor area in m² }
+ *               floor: { type: integer, description: Optional floor number (0 = ground) }
+ *               furnished: { type: boolean }
+ *               parking: { type: boolean }
+ *               lat: { type: number, description: Optional map pin latitude (send with lng) }
+ *               lng: { type: number, description: Optional map pin longitude (send with lat) }
  *               images:
  *                 type: array
  *                 description: 1–4 JPEG/PNG/WebP images, 2MB each
@@ -77,7 +86,6 @@ const router = Router();
  *       201: { description: Listing published }
  *       400: { $ref: '#/components/responses/ValidationError' }
  *       401: { $ref: '#/components/responses/Unauthorized' }
- *       402: { description: Free listings used up and no active subscription }
  *       403: { $ref: '#/components/responses/Forbidden' }
  */
 router.get("/", validate(listPropertiesQuerySchema), propertyController.listPublicProperties);
@@ -85,8 +93,6 @@ router.post(
   "/",
   authenticate,
   requireRole(Role.BUSINESS),
-  // Checked before the upload so a blocked business isn't made to upload first.
-  requirePublishAllowance,
   uploadPropertyImages,
   validate(createPropertySchema),
   propertyController.createProperty

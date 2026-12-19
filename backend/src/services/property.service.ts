@@ -8,7 +8,7 @@ import { CreatePropertyInput } from "../validators/property.validators";
 import { deletePropertyImages, propertyImageUrl } from "../middleware/upload";
 import { SOMALI_CARRIERS, normalizeSomaliPhone } from "../utils/somaliPhone";
 import { escapeRegex, nationalDigits } from "../utils/search";
-import { reserveListingSlot, releaseListingSlot, syncListingVisibility } from "./billing.service";
+import { resolveCityName } from "./location.service";
 import { styleHeaderRow, USD_FORMAT, DATE_TIME_FORMAT } from "../utils/excel";
 import { logger } from "../utils/logger";
 
@@ -29,27 +29,21 @@ export async function createProperty(
     throw new AppError(`You can upload up to ${MAX_PROPERTY_IMAGES} images`, 400);
   }
 
-  // Counts against the free allowance / requires a subscription (402 if not).
-  await reserveListingSlot(ownerId);
+  const city = await resolveCityName(input.city);
 
-  let property: IProperty;
-  try {
-    property = await Property.create({
-      owner: ownerId,
-      ...input,
-      images: files.map((f) => propertyImageUrl(f.filename)),
-    });
-  } catch (err) {
-    await releaseListingSlot(ownerId);
-    throw err;
-  }
+  const property = await Property.create({
+    owner: ownerId,
+    ...input,
+    city,
+    images: files.map((f) => propertyImageUrl(f.filename)),
+  });
 
-  await syncListingVisibility(ownerId);
   return property.populate("owner", PUBLIC_OWNER_FIELDS);
 }
 
 export interface PropertyFilterOptions {
   ownerId?: string;
+  listingType?: "RENT" | "SALE";
   city?: string;
   neighborhood?: string;
   minPrice?: number;
@@ -59,8 +53,7 @@ export interface PropertyFilterOptions {
   q?: string;
   // Admin only: mobile network (e.g. "Hormuud") of the poster's or listing's phone.
   provider?: string;
-  // Public site: hide listings from suspended accounts and listings hidden
-  // for unpaid billing.
+  // Public site: hide listings from suspended accounts.
   excludeSuspendedOwners?: boolean;
 }
 
@@ -78,9 +71,14 @@ async function buildPropertyFilter(options: PropertyFilterOptions): Promise<Filt
   } else if (options.excludeSuspendedOwners) {
     const suspendedIds = await User.find({ isActive: false }).distinct("_id");
     if (suspendedIds.length > 0) conditions.push({ owner: { $nin: suspendedIds } });
-    conditions.push({ billingHidden: { $ne: true } });
   }
 
+  if (options.listingType === "SALE") {
+    conditions.push({ listingType: "SALE" });
+  } else if (options.listingType === "RENT") {
+    // Older listings have no listingType and are rentals.
+    conditions.push({ listingType: { $ne: "SALE" } });
+  }
   if (options.city) {
     conditions.push({ city: new RegExp(`^${escapeRegex(options.city)}$`, "i") });
   }
@@ -160,7 +158,7 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
     .lean();
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Kireeye";
+  workbook.creator = "Guryo";
   workbook.created = new Date();
   const sheet = workbook.addWorksheet("Listings", { views: [{ state: "frozen", ySplit: 1 }] });
 
@@ -171,13 +169,14 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
     { header: "Owner email", key: "ownerEmail", width: 28 },
     { header: "Owner city", key: "ownerCity", width: 14 },
     { header: "Account status", key: "ownerStatus", width: 14 },
+    { header: "Type", key: "listingType", width: 8 },
     { header: "Listing city", key: "city", width: 14 },
     { header: "Neighborhood", key: "neighborhood", width: 18 },
     { header: "Contact phone", key: "phone", width: 16 },
     { header: "Contact network", key: "provider", width: 15 },
     { header: "Rooms", key: "rooms", width: 8 },
     { header: "Bathrooms", key: "bathrooms", width: 10 },
-    { header: "Monthly rent (USD)", key: "price", width: 18, style: { numFmt: USD_FORMAT } },
+    { header: "Price (USD; rent is monthly)", key: "price", width: 22, style: { numFmt: USD_FORMAT } },
     { header: "Deposit (USD)", key: "deposit", width: 15, style: { numFmt: USD_FORMAT } },
     { header: "Images", key: "images", width: 8 },
     { header: "Posted", key: "createdAt", width: 18, style: { numFmt: DATE_TIME_FORMAT } },
@@ -194,6 +193,7 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
       ownerEmail: owner?.email ?? "",
       ownerCity: owner?.city ?? "",
       ownerStatus: owner ? (owner.isActive ? "Active" : "Suspended") : "",
+      listingType: p.listingType === "SALE" ? "Sale" : "Rent",
       city: p.city,
       neighborhood: p.neighborhood,
       phone: p.phone,
@@ -217,7 +217,7 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
 /** A single listing for the public site; hidden if its owner is suspended. */
 export async function getPublicProperty(id: string): Promise<IProperty> {
   const property = await Property.findById(id).populate<{ owner: IUser | null }>("owner", `${PUBLIC_OWNER_FIELDS} isActive`);
-  if (!property || property.billingHidden || !property.owner || !property.owner.isActive) {
+  if (!property || !property.owner || !property.owner.isActive) {
     throw new AppError("Listing not found", 404);
   }
 
@@ -244,8 +244,6 @@ export async function deleteProperty(id: string, actor: IUser): Promise<IPropert
   // already gone, so don't make the user wait for it. deleteImage logs its
   // own failures.
   void deletePropertyImages(property.images).catch((err) => logger.error("Failed to delete listing images", err));
-  // A hidden listing may now fit within the free allowance.
-  await syncListingVisibility(property.owner);
 
   return property;
 }

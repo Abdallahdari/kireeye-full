@@ -15,7 +15,6 @@ import {
   Menu,
   Newspaper,
   Sparkles,
-  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -102,13 +101,6 @@ export function Header() {
       tone: "bg-violet-100 text-violet-600",
       label: t("nav.businessDashboard"),
       description: t("nav.businessDashboardDesc"),
-    },
-    {
-      href: "/contact#faq",
-      icon: Wallet,
-      tone: "bg-emerald-100 text-emerald-600",
-      label: t("nav.pricing"),
-      description: t("nav.pricingDesc"),
     },
   ];
 
@@ -213,7 +205,7 @@ export function Header() {
 
       <div className="border-b border-rose-100/70 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
-          <Link href="/" onClick={closeAll} aria-label="Kireeye home">
+          <Link href="/" onClick={closeAll} aria-label="Guryo home">
             <Logo />
           </Link>
 

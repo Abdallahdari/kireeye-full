@@ -1,19 +1,16 @@
 "use client";
 
 import type {
-  BillingStatus,
   BlogPost,
+  City,
   ComingSoonItem,
-  BillingSummary,
-  BillingTotals,
   BusinessApprovalStatus,
-  BusinessBillingRow,
-  Payment,
   Property,
   Report,
   ReportReason,
   ReportStatus,
   Role,
+  ListingType,
   User,
 } from "./types";
 
@@ -137,6 +134,15 @@ export function listUsers(params: ListUsersParams = {}) {
   });
 }
 
+export function getUserListingsCount(id: string) {
+  return request<{ count: number }>(`/users/${id}/listings-count`);
+}
+
+/** Permanently deletes the account and all of its listings. */
+export function deleteUser(id: string) {
+  return request<{ deletedListings: number; deletedReports: number }>(`/users/${id}`, { method: "DELETE" });
+}
+
 export function updateUserStatus(id: string, isActive: boolean) {
   return request<{ user: User }>(`/users/${id}/status`, {
     method: "PATCH",
@@ -199,6 +205,7 @@ export function updateReportStatus(id: string, status: ReportStatus) {
 }
 
 export interface CreatePropertyInput {
+  listingType: ListingType;
   city: string;
   neighborhood: string;
   description: string;
@@ -207,11 +214,17 @@ export interface CreatePropertyInput {
   bathrooms: number;
   price: number;
   deposit: number;
+  sizeSqm?: number;
+  floor?: number;
+  furnished?: boolean;
+  parking?: boolean;
+  location?: { lat: number; lng: number } | null;
   images: File[];
 }
 
 export function createProperty(input: CreatePropertyInput) {
   const form = new FormData();
+  form.set("listingType", input.listingType);
   form.set("city", input.city);
   form.set("neighborhood", input.neighborhood);
   form.set("description", input.description);
@@ -219,13 +232,22 @@ export function createProperty(input: CreatePropertyInput) {
   form.set("rooms", String(input.rooms));
   form.set("bathrooms", String(input.bathrooms));
   form.set("price", String(input.price));
-  form.set("deposit", String(input.deposit));
+  if (input.listingType === "RENT") form.set("deposit", String(input.deposit));
+  if (input.sizeSqm !== undefined) form.set("sizeSqm", String(input.sizeSqm));
+  if (input.floor !== undefined) form.set("floor", String(input.floor));
+  if (input.furnished !== undefined) form.set("furnished", String(input.furnished));
+  if (input.parking !== undefined) form.set("parking", String(input.parking));
+  if (input.location) {
+    form.set("lat", String(input.location.lat));
+    form.set("lng", String(input.location.lng));
+  }
   input.images.forEach((image) => form.append("images", image));
 
   return request<{ property: Property }>("/properties", { method: "POST", body: form });
 }
 
 export interface ListPropertiesParams {
+  listingType?: ListingType;
   city?: string;
   neighborhood?: string;
   minPrice?: number;
@@ -303,60 +325,34 @@ export function deleteProperty(id: string) {
   return request<void>(`/properties/${id}`, { method: "DELETE" });
 }
 
-// ---- Billing ----
+// ---- Locations (cities and neighborhoods) ----
 
-export function getMyBilling() {
-  return request<{ billing: BillingSummary }>("/billing/me", { method: "GET" });
+export function listCities() {
+  return request<{ cities: City[] }>("/locations", { method: "GET" });
 }
 
-/** Starts a WaafiPay charge; the customer approves on their phone. Poll getPayment for the result. */
-export function startPayment(phone: string) {
-  return request<{ payment: Payment }>("/billing/payments", {
+export function createCity(name: string) {
+  return request<{ city: City }>("/locations", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function deleteCity(id: string) {
+  return request<void>(`/locations/${id}`, { method: "DELETE" });
+}
+
+export function addNeighborhood(cityId: string, name: string) {
+  return request<{ city: City }>(`/locations/${cityId}/neighborhoods`, {
     method: "POST",
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ name }),
   });
 }
 
-export function getPayment(id: string) {
-  return request<{ payment: Payment }>(`/billing/payments/${id}`, { method: "GET" });
-}
-
-export interface ListBillingParams {
-  q?: string;
-  status?: BillingStatus;
-  page?: number;
-  limit?: number;
-}
-
-function billingQuery(params: ListBillingParams) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "") query.set(key, String(value));
-  }
-  const qs = query.toString();
-  return qs ? `?${qs}` : "";
-}
-
-export function listBillingBusinesses(params: ListBillingParams = {}) {
-  return request<{ businesses: BusinessBillingRow[]; totals: BillingTotals; pagination: Pagination }>(
-    `/billing/businesses${billingQuery(params)}`,
-    { method: "GET" }
-  );
-}
-
-export function exportBilling(params: Omit<ListBillingParams, "page" | "limit"> = {}) {
-  return downloadFile(`/billing/businesses/export${billingQuery(params)}`, "billing.xlsx");
-}
-
-/** Admin records an off-app payment (cash, bank, direct transfer) — adds one month. */
-export function recordManualPayment(businessId: string, note?: string) {
-  return request<{ payment: Payment }>(`/billing/businesses/${businessId}/payments`, {
-    method: "POST",
-    body: JSON.stringify({ note: note || undefined }),
+export function removeNeighborhood(cityId: string, name: string) {
+  return request<{ city: City }>(`/locations/${cityId}/neighborhoods?name=${encodeURIComponent(name)}`, {
+    method: "DELETE",
   });
 }
 
-export type ContactTopic = "GENERAL" | "RENTING" | "LISTING" | "BILLING" | "SUPPORT";
+export type ContactTopic = "GENERAL" | "RENTING" | "LISTING" | "SUPPORT";
 
 export interface ContactInput {
   name: string;
