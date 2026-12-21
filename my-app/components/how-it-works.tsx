@@ -39,14 +39,13 @@ export function HowItWorks({ steps }: { steps: Step[] }) {
         <figure className="mx-auto w-full max-w-sm lg:max-w-none">
           <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#DFE4EA]">
             <Image
-              src="/home/mogadishu-family.jpg"
+              src="/home/modern-villa.jpg"
               alt={t("home.howItWorksImageAlt")}
               fill
               sizes="(min-width: 1024px) 40vw, 384px"
               className="object-cover"
             />
           </div>
-          <figcaption className="mt-3 text-xs text-[#6B7A8A]">{t("home.howItWorksImageCredit")}</figcaption>
         </figure>
 
         <div>

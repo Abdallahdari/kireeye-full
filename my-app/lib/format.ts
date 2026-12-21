@@ -22,3 +22,8 @@ const longDate = new Intl.DateTimeFormat("en-US", {
 export function formatDate(value: string | null | undefined): string {
   return value ? longDate.format(new Date(value)) : "";
 }
+
+/** Sale listings; anything else (including older listings with no type) is a rental. */
+export function isForSale(property: { listingType?: string }): boolean {
+  return property.listingType === "SALE";
+}

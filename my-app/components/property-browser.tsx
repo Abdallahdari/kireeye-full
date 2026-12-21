@@ -1,24 +1,32 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Building2, Search, X } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { BedDouble, Building2, DollarSign, MapPin, Navigation, Search, X } from "lucide-react";
 import { PropertyCard } from "@/components/property-card";
 import { PropertyGridSkeleton } from "@/components/property-card-skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PaginationFooter } from "@/components/ui/pagination";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Combobox, Select } from "@/components/ui/select";
 import { useLanguage } from "@/components/language-provider";
 import * as api from "@/lib/api-client";
-import { MOGADISHU_DISTRICTS, SOMALI_CITIES } from "@/lib/locations";
-import type { Property } from "@/lib/types";
+import { neighborhoodsOf, useCities } from "@/lib/locations";
+import type { ListingType, Property } from "@/lib/types";
+import { cn } from "@/lib/cn";
 
 const PAGE_SIZE = 12;
 const FILTER_KEYS = ["city", "neighborhood", "maxPrice", "minRooms"] as const;
 
-const inputClass =
-  "w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition-colors placeholder:text-zinc-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-100";
+// ?type=rent / ?type=sale in the URL; no value shows both.
+type TypeFilter = "" | "rent" | "sale";
+function typeFilterOf(value: string | null): TypeFilter {
+  return value === "rent" || value === "sale" ? value : "";
+}
+const LISTING_TYPE: Record<Exclude<TypeFilter, "">, ListingType> = { rent: "RENT", sale: "SALE" };
+
+const labelClass = "flex flex-col gap-2 text-sm font-semibold text-[#16202B]";
 
 function toNumber(value: string | null): number | undefined {
   if (!value) return undefined;
@@ -32,7 +40,6 @@ function toNumber(value: string | null): number | undefined {
  */
 export function PropertyBrowser() {
   const { t } = useLanguage();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
@@ -44,7 +51,14 @@ export function PropertyBrowser() {
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const loading = loadedQuery !== queryString;
 
+  const cities = useCities();
+  // City picked in the form but not searched yet: drives the neighborhood suggestions.
+  // Tied to the query so it resets when the URL changes (back/forward, clear).
+  const [cityDraft, setCityDraft] = useState({ query: queryString, city: "" });
+  const draftCity = cityDraft.query === queryString ? cityDraft.city : (searchParams.get("city") ?? "");
+
   const page = toNumber(searchParams.get("page")) ?? 1;
+  const typeFilter = typeFilterOf(searchParams.get("type"));
   const hasFilters = FILTER_KEYS.some((key) => searchParams.get(key));
 
   useEffect(() => {
@@ -53,6 +67,10 @@ export function PropertyBrowser() {
 
     api
       .listProperties({
+        listingType: (() => {
+          const type = typeFilterOf(params.get("type"));
+          return type ? LISTING_TYPE[type] : undefined;
+        })(),
         city: params.get("city") ?? undefined,
         neighborhood: params.get("neighborhood") ?? undefined,
         maxPrice: toNumber(params.get("maxPrice")),
@@ -81,19 +99,37 @@ export function PropertyBrowser() {
 
   function navigate(params: URLSearchParams) {
     const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // Results are fetched in the browser, so only the URL needs to change: pushState
+    // skips the server re-render that router.push would wait for on every filter.
+    window.history.pushState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const params = new URLSearchParams();
+    if (typeFilter) params.set("type", typeFilter);
     for (const key of FILTER_KEYS) {
       const value = String(form.get(key) ?? "").trim();
       if (value) params.set(key, value);
     }
     navigate(params);
   }
+
+  // Switching rent/sale keeps the other filters and goes back to page 1.
+  function changeType(next: TypeFilter) {
+    const params = new URLSearchParams(queryString);
+    params.delete("page");
+    if (next) params.set("type", next);
+    else params.delete("type");
+    navigate(params);
+  }
+
+  const typeTabs: { value: TypeFilter; label: string }[] = [
+    { value: "", label: t("properties.typeAll") },
+    { value: "rent", label: t("properties.typeRent") },
+    { value: "sale", label: t("properties.typeSale") },
+  ];
 
   function changePage(next: number) {
     const params = new URLSearchParams(queryString);
@@ -104,64 +140,88 @@ export function PropertyBrowser() {
 
   return (
     <div className="flex flex-col gap-6">
+      <div role="group" aria-label={t("properties.typeLabel")} className="flex w-fit gap-1 rounded-full border border-zinc-200 bg-white p-1">
+        {typeTabs.map((tab) => (
+          <button
+            key={tab.value || "all"}
+            type="button"
+            aria-pressed={typeFilter === tab.value}
+            onClick={() => changeType(tab.value)}
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300",
+              typeFilter === tab.value
+                ? "bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-sm"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Keyed on the query so the inputs reset when the URL changes (back/forward, clear). */}
       <form
         key={queryString}
         onSubmit={handleSubmit}
-        className="grid gap-3 rounded-2xl border border-zinc-100 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+        className="grid gap-4 rounded-2xl border border-zinc-100 bg-white p-5 shadow-[0_10px_30px_-18px_rgba(15,42,63,0.35)] sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
       >
-        <label className="flex flex-col gap-1 text-xs font-semibold text-zinc-500">
+        <label className={labelClass}>
+          {t("properties.filterCity")}
+          <Select
+            name="city"
+            icon={MapPin}
+            searchable
+            defaultValue={searchParams.get("city") ?? ""}
+            onChange={(city) => setCityDraft({ query: queryString, city })}
+            options={[
+              { value: "", label: t("properties.anyCity") },
+              ...cities.map((city) => ({ value: city.name, label: city.name })),
+            ]}
+          />
+        </label>
+        <label className={labelClass}>
           {t("properties.filterNeighborhood")}
-          <input
+          <Combobox
             name="neighborhood"
-            list="browse-districts"
+            suggestions={neighborhoodsOf(cities, draftCity)}
+            icon={Navigation}
             placeholder={t("properties.anyNeighborhood")}
             defaultValue={searchParams.get("neighborhood") ?? ""}
-            className={inputClass}
-          />
-          <datalist id="browse-districts">
-            {MOGADISHU_DISTRICTS.map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-zinc-500">
-          {t("properties.filterCity")}
-          <select name="city" defaultValue={searchParams.get("city") ?? ""} className={inputClass}>
-            <option value="">{t("properties.anyCity")}</option>
-            {SOMALI_CITIES.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-zinc-500">
-          {t("properties.filterMaxPrice")}
-          <input
-            name="maxPrice"
-            type="number"
-            min={0}
-            step="any"
-            inputMode="decimal"
-            placeholder={t("properties.noLimit")}
-            defaultValue={searchParams.get("maxPrice") ?? ""}
-            className={inputClass}
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-zinc-500">
+        <label className={labelClass}>
+          {typeFilter === "rent" ? t("properties.filterMaxPrice") : t("properties.filterMaxPriceAny")}
+          <span className="relative">
+            <DollarSign aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-zinc-500" />
+            <input
+              name="maxPrice"
+              type="number"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              placeholder={t("properties.noLimit")}
+              defaultValue={searchParams.get("maxPrice") ?? ""}
+              className="h-12 w-full rounded-xl border border-zinc-200 bg-white pr-3.5 pl-11 text-[0.95rem] font-normal text-zinc-900 outline-none transition-[border-color,box-shadow] placeholder:text-zinc-400 hover:border-zinc-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100"
+            />
+          </span>
+        </label>
+        <label className={labelClass}>
           {t("properties.filterRooms")}
-          <select name="minRooms" defaultValue={searchParams.get("minRooms") ?? ""} className={inputClass}>
-            <option value="">{t("properties.anyRooms")}</option>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {t("properties.roomsPlus", { count: n })}
-              </option>
-            ))}
-          </select>
+          <Select
+            name="minRooms"
+            icon={BedDouble}
+            defaultValue={searchParams.get("minRooms") ?? ""}
+            options={[
+              { value: "", label: t("properties.anyRooms") },
+              ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: t("properties.roomsPlus", { count: n }) })),
+            ]}
+          />
         </label>
         <div className="flex items-end gap-2">
-          <Button type="submit" className="w-full lg:w-auto">
+          <Button
+            type="submit"
+            className="h-12 w-full rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 px-6 hover:from-rose-700 hover:to-orange-600 lg:w-auto"
+          >
             <Search className="h-4 w-4" />
             {t("properties.search")}
           </Button>
@@ -169,8 +229,9 @@ export function PropertyBrowser() {
             <Button
               type="button"
               variant="secondary"
+              className="h-12 rounded-xl"
               aria-label={t("properties.clearFilters")}
-              onClick={() => navigate(new URLSearchParams())}
+              onClick={() => navigate(new URLSearchParams(typeFilter ? { type: typeFilter } : {}))}
             >
               <X className="h-4 w-4" />
             </Button>

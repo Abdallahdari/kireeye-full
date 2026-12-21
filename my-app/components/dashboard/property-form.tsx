@@ -10,10 +10,14 @@ import { useAuth } from "@/components/auth-provider";
 import { useLanguage } from "@/components/language-provider";
 import * as api from "@/lib/api-client";
 import { SOMALI_NATIONAL_NUMBER_LENGTH, toSomaliNationalDigits } from "@/lib/somali-phone";
-import { MOGADISHU_DISTRICTS, isSomaliCity } from "@/lib/locations";
+import { neighborhoodsOf, setCities, useCities } from "@/lib/locations";
 import { CitySelect } from "@/components/ui/city-select";
+import { Combobox } from "@/components/ui/select";
 import { MAX_ORIGINAL_IMAGE_BYTES, MAX_UPLOAD_IMAGE_BYTES, resizeImage } from "@/lib/resize-image";
-import type { Property } from "@/lib/types";
+import type { ListingType, Property } from "@/lib/types";
+import { cn } from "@/lib/cn";
+import { LocationPicker } from "@/components/map/location-picker";
+import type { LatLng } from "@/lib/map";
 
 // Kept in sync with backend/src/models/Property.ts.
 const MAX_IMAGES = 4;
@@ -32,15 +36,26 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Default to the business's own city from registration.
-  const [city, setCity] = useState<string>(() => (isSomaliCity(user?.city) ? user.city : "Mogadishu"));
+  const cities = useCities();
+  const [listingType, setListingType] = useState<ListingType>("RENT");
+  const forSale = listingType === "SALE";
+  // Default to the business's own city from registration (the backend checks it is on the list).
+  const [city, setCity] = useState<string>(() => user?.city ?? "");
   const [neighborhood, setNeighborhood] = useState("");
+  // Feedback after adding a new neighborhood to the city's list.
+  const [neighborhoodNote, setNeighborhoodNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState(() => (user ? toSomaliNationalDigits(user.phone) : ""));
   const [rooms, setRooms] = useState("1");
   const [bathrooms, setBathrooms] = useState("1");
   const [price, setPrice] = useState("");
   const [deposit, setDeposit] = useState("");
+  const [sizeSqm, setSizeSqm] = useState("");
+  const [floor, setFloor] = useState("");
+  // "" = not said, so the listing page leaves it out.
+  const [furnished, setFurnished] = useState<"" | "yes" | "no">("");
+  const [parking, setParking] = useState<"" | "yes" | "no">("");
+  const [location, setLocation] = useState<LatLng | null>(null);
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -94,6 +109,22 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
     });
   }
 
+  async function addNeighborhood(name: string) {
+    const cityRecord = cities.find((c) => c.name.toLowerCase() === city.toLowerCase());
+    if (!cityRecord) return;
+    setNeighborhood(name);
+    setNeighborhoodNote(null);
+    try {
+      const { city: updated } = await api.addNeighborhood(cityRecord._id, name);
+      setCities(cities.map((c) => (c._id === updated._id ? updated : c)));
+      const stored = updated.neighborhoods.find((n) => n.toLowerCase() === name.toLowerCase()) ?? name;
+      setNeighborhood(stored);
+      setNeighborhoodNote({ ok: true, text: t("listings.form.neighborhoodAdded", { name: stored, city: updated.name }) });
+    } catch (err) {
+      setNeighborhoodNote({ ok: false, text: err instanceof api.ApiClientError ? err.message : t("listings.form.errorGeneric") });
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -110,6 +141,7 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
     setLoading(true);
     try {
       const { property } = await api.createProperty({
+        listingType,
         city,
         neighborhood,
         description,
@@ -117,7 +149,12 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
         rooms: Number(rooms),
         bathrooms: Number(bathrooms),
         price: Number(price),
-        deposit: Number(deposit),
+        deposit: forSale ? 0 : Number(deposit),
+        sizeSqm: sizeSqm ? Number(sizeSqm) : undefined,
+        floor: floor ? Number(floor) : undefined,
+        furnished: furnished ? furnished === "yes" : undefined,
+        parking: parking ? parking === "yes" : undefined,
+        location,
         images: images.map((img) => img.file),
       });
       onCreated(property);
@@ -132,6 +169,27 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && <Alert variant="error">{error}</Alert>}
 
+      <div className="flex flex-col gap-1.5 text-sm">
+        <span id="listing-type-label" className="font-medium text-zinc-700">{t("listings.form.listingType")}</span>
+        <div role="radiogroup" aria-labelledby="listing-type-label" className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-white p-1 sm:w-80">
+          {(["RENT", "SALE"] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              role="radio"
+              aria-checked={listingType === type}
+              onClick={() => setListingType(type)}
+              className={cn(
+                "rounded-lg px-4 py-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300",
+                listingType === type ? "bg-rose-600 text-white" : "text-zinc-600 hover:bg-zinc-100",
+              )}
+            >
+              {type === "RENT" ? t("listings.form.typeRent") : t("listings.form.typeSale")}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <CitySelect
           label={t("listings.form.city")}
@@ -140,22 +198,30 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
           value={city}
           onChange={setCity}
         />
-        <Field
-          label={t("listings.form.neighborhood")}
-          name="neighborhood"
-          required
-          minLength={2}
-          maxLength={80}
-          list="mogadishu-districts"
-          placeholder="Hodan"
-          value={neighborhood}
-          onChange={(e) => setNeighborhood(e.target.value)}
-        />
-        <datalist id="mogadishu-districts">
-          {MOGADISHU_DISTRICTS.map((d) => (
-            <option key={d} value={d} />
-          ))}
-        </datalist>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-zinc-700">{t("listings.form.neighborhood")}</span>
+          <Combobox
+            name="neighborhood"
+            size="sm"
+            required
+            minLength={2}
+            maxLength={80}
+            suggestions={neighborhoodsOf(cities, city)}
+            placeholder="Hodan"
+            value={neighborhood}
+            onChange={(v) => {
+              setNeighborhood(v);
+              setNeighborhoodNote(null);
+            }}
+            onCreate={city ? addNeighborhood : undefined}
+            createLabel={(name) => t("listings.form.neighborhoodAdd", { name, city })}
+          />
+          {neighborhoodNote ? (
+            <span className={cn("text-xs", neighborhoodNote.ok ? "text-emerald-700" : "text-rose-700")}>{neighborhoodNote.text}</span>
+          ) : (
+            city && <span className="text-xs text-zinc-500">{t("listings.form.neighborhoodHint", { city })}</span>
+          )}
+        </label>
 
         <Field
           label={t("listings.form.rooms")}
@@ -178,32 +244,63 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
           onChange={(e) => setBathrooms(e.target.value)}
         />
         <Field
-          label={t("listings.form.price")}
+          label={forSale ? t("listings.form.salePrice") : t("listings.form.price")}
           name="price"
           type="number"
           inputMode="decimal"
           required
           min={0}
-          max={1000000}
+          max={forSale ? 100000000 : 1000000}
           step="any"
-          placeholder="300"
+          placeholder={forSale ? "45000" : "300"}
           value={price}
           onChange={(e) => setPrice(e.target.value)}
         />
+        {!forSale && (
+          <Field
+            label={t("listings.form.deposit")}
+            name="deposit"
+            type="number"
+            inputMode="decimal"
+            required
+            min={0}
+            max={1000000}
+            step="any"
+            placeholder="300"
+            value={deposit}
+            onChange={(e) => setDeposit(e.target.value)}
+          />
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field
-          label={t("listings.form.deposit")}
-          name="deposit"
+          label={`${t("listings.form.sizeSqm")} (${t("listings.form.optional")})`}
+          name="sizeSqm"
           type="number"
           inputMode="decimal"
-          required
-          min={0}
-          max={1000000}
+          min={1}
+          max={100000}
           step="any"
-          placeholder="300"
-          value={deposit}
-          onChange={(e) => setDeposit(e.target.value)}
+          placeholder="120"
+          value={sizeSqm}
+          onChange={(e) => setSizeSqm(e.target.value)}
         />
+        <Field
+          label={`${t("listings.form.floor")} (${t("listings.form.optional")})`}
+          name="floor"
+          type="number"
+          min={0}
+          max={200}
+          placeholder={t("listings.form.floorHint")}
+          value={floor}
+          onChange={(e) => setFloor(e.target.value)}
+        />
+        <YesNo label={t("listings.form.furnished")} value={furnished} onChange={setFurnished} />
+        <YesNo label={t("listings.form.parking")} value={parking} onChange={setParking} />
       </div>
+
+      <LocationPicker city={city} value={location} onChange={setLocation} />
 
       <PhoneField label={t("listings.form.phone")} value={phone} onChange={setPhone} required />
 
@@ -280,5 +377,41 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Optional yes / no question as two toggle buttons; pressing the chosen one again clears it. */
+function YesNo({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: "" | "yes" | "no";
+  onChange: (value: "" | "yes" | "no") => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <span className="font-medium text-zinc-700">
+        {label} <span className="font-normal text-zinc-500">({t("listings.form.optional")})</span>
+      </span>
+      <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
+        {(["yes", "no"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(value === option ? "" : option)}
+            className={cn(
+              "rounded-lg px-3 py-1.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300",
+              value === option ? "bg-rose-600 text-white" : "text-zinc-600 hover:bg-zinc-100",
+            )}
+          >
+            {option === "yes" ? t("listings.form.yes") : t("listings.form.no")}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -1,24 +1,28 @@
 import { cn } from "@/lib/cn";
 
-export const BRAND_NAME = "Kireeye";
+export const BRAND_NAME = "Guryo";
 
 /**
- * The Kireeye mark: an arched doorway (after the carved doors of Hamar Weyne)
- * with a keyhole cut out of it. One solid colour, so it holds up at favicon size.
+ * The Guryo mark: one continuous line draws a house (Guryo means "houses") whose
+ * right wall turns inward to form the letter G. One solid colour, so it holds up
+ * at favicon size.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn("h-8 w-8 shrink-0 text-rose-600", className)}>
       <path
-        fill="currentColor"
-        fillRule="evenodd"
-        d="M5 30V15C5 8.9 9.9 4 16 4s11 4.9 11 11v15H5Zm11-16.2a2.7 2.7 0 0 0-1.35 5.04L14 23.5h4l-.65-4.66A2.7 2.7 0 0 0 16 13.8Z"
+        d="M26 12.6 16 5 6 12.6V27h20v-8.4h-8.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
 }
 
-/** Mark + lowercase "kireeye" wordmark. `tone` picks the text colour for light or dark backgrounds. */
+/** Mark + lowercase "guryo" wordmark. `tone` picks the text colour for light or dark backgrounds. */
 export function Logo({
   tone = "dark",
   showName = true,
@@ -43,7 +47,7 @@ export function Logo({
             nameClassName,
           )}
         >
-          kireeye
+          guryo
         </span>
       )}
     </span>

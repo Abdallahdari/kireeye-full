@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CONTACT_TOPICS = ["GENERAL", "RENTING", "LISTING", "BILLING", "SUPPORT"] as const;
+export const CONTACT_TOPICS = ["GENERAL", "RENTING", "LISTING", "SUPPORT"] as const;
 
 export const contactSchema = z.object({
   body: z.object({

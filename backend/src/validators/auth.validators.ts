@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { Role } from "../types";
 import { normalizeSomaliPhone } from "../utils/somaliPhone";
-import { SOMALI_CITIES } from "../utils/somaliCities";
 
 const passwordSchema = z
   .string()
@@ -38,7 +37,8 @@ export const registerSchema = z.object({
     lastName: z.string().trim().min(1).max(60),
     email: z.string().trim().email().max(255),
     phone: somaliPhoneSchema,
-    city: z.enum(SOMALI_CITIES, { errorMap: () => ({ message: "Please choose a city from the list" }) }),
+    // Checked against the admin-managed list in the service.
+    city: z.string().trim().min(1, "Please choose a city").max(80),
     password: passwordSchema,
     role: z.enum([Role.BUSINESS, Role.TENANT]),
   }),

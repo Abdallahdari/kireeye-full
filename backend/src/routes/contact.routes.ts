@@ -11,7 +11,7 @@ const router = Router();
  * /contact:
  *   post:
  *     tags: [Contact]
- *     summary: Send a message to the Kireeye team (public)
+ *     summary: Send a message to the Guryo team (public)
  *     description: Emails the message to CONTACT_EMAIL (falls back to SMTP_USER). Replies go to the sender's email.
  *     requestBody:
  *       required: true
@@ -24,7 +24,7 @@ const router = Router();
  *               name: { type: string }
  *               email: { type: string, format: email }
  *               phone: { type: string }
- *               topic: { type: string, enum: [GENERAL, RENTING, LISTING, BILLING, SUPPORT] }
+ *               topic: { type: string, enum: [GENERAL, RENTING, LISTING, SUPPORT] }
  *               message: { type: string }
  *     responses:
  *       200: { description: Message sent }

@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { FilterQuery } from "mongoose";
+import { FilterQuery, PipelineStage, Types, isValidObjectId } from "mongoose";
 import { Property, IProperty, MAX_PROPERTY_IMAGES } from "../models/Property";
 import { User, IUser } from "../models/User";
 import { AppError } from "../utils/AppError";
@@ -8,7 +8,7 @@ import { CreatePropertyInput } from "../validators/property.validators";
 import { deletePropertyImages, propertyImageUrl } from "../middleware/upload";
 import { SOMALI_CARRIERS, normalizeSomaliPhone } from "../utils/somaliPhone";
 import { escapeRegex, nationalDigits } from "../utils/search";
-import { reserveListingSlot, releaseListingSlot, syncListingVisibility } from "./billing.service";
+import { ensureNeighborhood, resolveCityName } from "./location.service";
 import { styleHeaderRow, USD_FORMAT, DATE_TIME_FORMAT } from "../utils/excel";
 import { logger } from "../utils/logger";
 
@@ -17,8 +17,49 @@ import { logger } from "../utils/logger";
 export const PUBLIC_OWNER_FIELDS = "firstName lastName phone";
 export const ADMIN_OWNER_FIELDS = "firstName lastName email phone city role isActive";
 
+/**
+ * The database is a network hop away, so every query costs a round trip.
+ * Suspended accounts change rarely: keep their ids in memory for a short while
+ * (and drop them at once when an admin changes an account's status) instead of
+ * asking for them on every public listing search.
+ */
+const SUSPENDED_CACHE_MS = 60_000;
+let suspendedOwners: { ids: Types.ObjectId[]; at: number } | null = null;
+
+async function suspendedOwnerIds(): Promise<Types.ObjectId[]> {
+  if (suspendedOwners && Date.now() - suspendedOwners.at < SUSPENDED_CACHE_MS) {
+    return suspendedOwners.ids;
+  }
+  const ids = (await User.find({ isActive: false }).distinct("_id")) as Types.ObjectId[];
+  suspendedOwners = { ids, at: Date.now() };
+  return ids;
+}
+
+/** Call after an account is suspended or reactivated. */
+export function forgetSuspendedOwners(): void {
+  suspendedOwners = null;
+}
+
+/** $lookup stages that replace `owner` with the chosen user fields (or null), like populate(). */
+function ownerLookup(ownerFields: string): PipelineStage.FacetPipelineStage[] {
+  const project = Object.fromEntries(ownerFields.split(/\s+/).filter(Boolean).map((f) => [f, 1]));
+  return [
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: "owner",
+        foreignField: "_id",
+        as: "owner",
+        pipeline: [{ $project: project }],
+      },
+    },
+    { $set: { owner: { $ifNull: [{ $first: "$owner" }, null] } } },
+    { $unset: "__v" },
+  ];
+}
+
 export async function createProperty(
-  ownerId: string,
+  owner: IUser,
   input: CreatePropertyInput,
   files: Express.Multer.File[]
 ): Promise<IProperty> {
@@ -29,27 +70,27 @@ export async function createProperty(
     throw new AppError(`You can upload up to ${MAX_PROPERTY_IMAGES} images`, 400);
   }
 
-  // Counts against the free allowance / requires a subscription (402 if not).
-  await reserveListingSlot(ownerId);
+  const city = await resolveCityName(input.city);
+  // A neighborhood not yet on the city's list is added to it, so the next poster sees it.
+  const neighborhood = await ensureNeighborhood(city, input.neighborhood);
 
-  let property: IProperty;
-  try {
-    property = await Property.create({
-      owner: ownerId,
-      ...input,
-      images: files.map((f) => propertyImageUrl(f.filename)),
-    });
-  } catch (err) {
-    await releaseListingSlot(ownerId);
-    throw err;
-  }
+  const property = await Property.create({
+    owner: owner._id,
+    ...input,
+    city,
+    neighborhood,
+    images: files.map((f) => propertyImageUrl(f.filename)),
+  });
 
-  await syncListingVisibility(ownerId);
-  return property.populate("owner", PUBLIC_OWNER_FIELDS);
+  // The poster is the signed-in user we already loaded: no need to query for them again.
+  const json = property.toJSON() as unknown as Record<string, unknown>;
+  json.owner = { _id: owner._id, firstName: owner.firstName, lastName: owner.lastName, phone: owner.phone };
+  return json as unknown as IProperty;
 }
 
 export interface PropertyFilterOptions {
   ownerId?: string;
+  listingType?: "RENT" | "SALE";
   city?: string;
   neighborhood?: string;
   minPrice?: number;
@@ -59,8 +100,7 @@ export interface PropertyFilterOptions {
   q?: string;
   // Admin only: mobile network (e.g. "Hormuud") of the poster's or listing's phone.
   provider?: string;
-  // Public site: hide listings from suspended accounts and listings hidden
-  // for unpaid billing.
+  // Public site: hide listings from suspended accounts.
   excludeSuspendedOwners?: boolean;
 }
 
@@ -74,13 +114,19 @@ async function buildPropertyFilter(options: PropertyFilterOptions): Promise<Filt
   const conditions: FilterQuery<IProperty>[] = [];
 
   if (options.ownerId) {
-    conditions.push({ owner: options.ownerId });
+    // An ObjectId, not a string: aggregation pipelines don't cast types the way find() does.
+    conditions.push({ owner: new Types.ObjectId(options.ownerId) });
   } else if (options.excludeSuspendedOwners) {
-    const suspendedIds = await User.find({ isActive: false }).distinct("_id");
+    const suspendedIds = await suspendedOwnerIds();
     if (suspendedIds.length > 0) conditions.push({ owner: { $nin: suspendedIds } });
-    conditions.push({ billingHidden: { $ne: true } });
   }
 
+  if (options.listingType === "SALE") {
+    conditions.push({ listingType: "SALE" });
+  } else if (options.listingType === "RENT") {
+    // Older listings have no listingType and are rentals.
+    conditions.push({ listingType: { $ne: "SALE" } });
+  }
   if (options.city) {
     conditions.push({ city: new RegExp(`^${escapeRegex(options.city)}$`, "i") });
   }
@@ -136,14 +182,23 @@ export async function listProperties(options: ListPropertiesOptions) {
   const limit = options.limit ?? 12;
   const filter = await buildPropertyFilter(options);
 
-  const [properties, total] = await Promise.all([
-    Property.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate("owner", options.ownerFields),
-    Property.countDocuments(filter),
+  // One round trip for the page, its posters and the total count.
+  const [result] = await Property.aggregate<{ properties: IProperty[]; total: { n: number }[] }>([
+    { $match: filter },
+    {
+      $facet: {
+        properties: [
+          { $sort: { createdAt: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          ...ownerLookup(options.ownerFields),
+        ],
+        total: [{ $count: "n" }],
+      },
+    },
   ]);
+  const properties = result?.properties ?? [];
+  const total = result?.total[0]?.n ?? 0;
 
   return { properties, total, page, limit, pages: Math.ceil(total / limit) };
 }
@@ -160,7 +215,7 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
     .lean();
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Kireeye";
+  workbook.creator = "Guryo";
   workbook.created = new Date();
   const sheet = workbook.addWorksheet("Listings", { views: [{ state: "frozen", ySplit: 1 }] });
 
@@ -171,13 +226,14 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
     { header: "Owner email", key: "ownerEmail", width: 28 },
     { header: "Owner city", key: "ownerCity", width: 14 },
     { header: "Account status", key: "ownerStatus", width: 14 },
+    { header: "Type", key: "listingType", width: 8 },
     { header: "Listing city", key: "city", width: 14 },
     { header: "Neighborhood", key: "neighborhood", width: 18 },
     { header: "Contact phone", key: "phone", width: 16 },
     { header: "Contact network", key: "provider", width: 15 },
     { header: "Rooms", key: "rooms", width: 8 },
     { header: "Bathrooms", key: "bathrooms", width: 10 },
-    { header: "Monthly rent (USD)", key: "price", width: 18, style: { numFmt: USD_FORMAT } },
+    { header: "Price (USD; rent is monthly)", key: "price", width: 22, style: { numFmt: USD_FORMAT } },
     { header: "Deposit (USD)", key: "deposit", width: 15, style: { numFmt: USD_FORMAT } },
     { header: "Images", key: "images", width: 8 },
     { header: "Posted", key: "createdAt", width: 18, style: { numFmt: DATE_TIME_FORMAT } },
@@ -194,6 +250,7 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
       ownerEmail: owner?.email ?? "",
       ownerCity: owner?.city ?? "",
       ownerStatus: owner ? (owner.isActive ? "Active" : "Suspended") : "",
+      listingType: p.listingType === "SALE" ? "Sale" : "Rent",
       city: p.city,
       neighborhood: p.neighborhood,
       phone: p.phone,
@@ -216,15 +273,21 @@ export async function exportPropertiesWorkbook(options: PropertyFilterOptions): 
 
 /** A single listing for the public site; hidden if its owner is suspended. */
 export async function getPublicProperty(id: string): Promise<IProperty> {
-  const property = await Property.findById(id).populate<{ owner: IUser | null }>("owner", `${PUBLIC_OWNER_FIELDS} isActive`);
-  if (!property || property.billingHidden || !property.owner || !property.owner.isActive) {
+  if (!isValidObjectId(id)) {
+    throw new AppError("Listing not found", 404);
+  }
+  // The listing and its poster in one round trip.
+  const [property] = await Property.aggregate<{ owner: (Record<string, unknown> & { isActive?: boolean }) | null }>([
+    { $match: { _id: new Types.ObjectId(id) } },
+    ...ownerLookup(`${PUBLIC_OWNER_FIELDS} isActive`),
+  ]);
+  if (!property || !property.owner || !property.owner.isActive) {
     throw new AppError("Listing not found", 404);
   }
 
   // isActive was only needed for the check above.
-  const json = property.toJSON() as unknown as { owner: Record<string, unknown> };
-  delete json.owner.isActive;
-  return json as unknown as IProperty;
+  delete property.owner.isActive;
+  return property as unknown as IProperty;
 }
 
 /** Owners can delete their own listings; SUPER_ADMIN can delete any. */
@@ -244,8 +307,6 @@ export async function deleteProperty(id: string, actor: IUser): Promise<IPropert
   // already gone, so don't make the user wait for it. deleteImage logs its
   // own failures.
   void deletePropertyImages(property.images).catch((err) => logger.error("Failed to delete listing images", err));
-  // A hidden listing may now fit within the free allowance.
-  await syncListingVisibility(property.owner);
 
   return property;
 }

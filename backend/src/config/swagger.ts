@@ -1,7 +1,6 @@
 import swaggerJSDoc from "swagger-jsdoc";
 import path from "path";
 import { env } from "./env";
-import { SOMALI_CITIES } from "../utils/somaliCities";
 
 const isTsRuntime = __filename.endsWith(".ts");
 
@@ -34,7 +33,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
     { name: "Auth", description: "Registration, login, session, verification and password reset" },
     { name: "Users", description: "Super-admin-only user management" },
     { name: "Properties", description: "Property listings posted by approved businesses" },
-    { name: "Billing", description: "Free listing allowance, monthly subscriptions and WaafiPay payments" },
+    { name: "Locations", description: "Admin-managed cities and neighborhoods" },
     { name: "Contact", description: "Public contact form" },
     { name: "Coming soon", description: "Admin-managed slides for the home page hero slider" },
     { name: "Blog", description: "Blog posts written by admins" },
@@ -57,7 +56,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
           lastName: { type: "string", example: "Tenant" },
           email: { type: "string", format: "email", example: "tenant1@example.com" },
           phone: { type: "string", example: "+15551234567" },
-          city: { type: "string", enum: [...SOMALI_CITIES], example: "Mogadishu" },
+          city: { type: "string", example: "Mogadishu" },
           role: { type: "string", enum: ["SUPER_ADMIN", "BUSINESS", "TENANT"], example: "TENANT" },
           isEmailVerified: { type: "boolean", example: false },
           isActive: { type: "boolean", example: true },
@@ -74,7 +73,7 @@ const definition: swaggerJSDoc.OAS3Definition = {
           lastName: { type: "string", example: "Tenant" },
           email: { type: "string", format: "email", example: "tenant1@example.com" },
           phone: { type: "string", example: "+15551234567" },
-          city: { type: "string", enum: [...SOMALI_CITIES], example: "Mogadishu" },
+          city: { type: "string", example: "Mogadishu" },
           password: {
             type: "string",
             format: "password",

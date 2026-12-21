@@ -8,7 +8,7 @@ const navItems: DashboardNavItem[] = [
   { labelKey: "dashboard.admin.nav.manageUsers", href: "/dashboard/admin/users", icon: "users" },
   { labelKey: "dashboard.admin.nav.businessApprovals", href: "/dashboard/admin/business-approvals", icon: "approvals" },
   { labelKey: "dashboard.admin.nav.listings", href: "/dashboard/admin/listings", icon: "listings" },
-  { labelKey: "dashboard.admin.nav.billing", href: "/dashboard/admin/billing", icon: "billing" },
+  { labelKey: "dashboard.admin.nav.locations", href: "/dashboard/admin/locations", icon: "locations" },
   { labelKey: "dashboard.admin.nav.reports", href: "/dashboard/admin/reports", icon: "reports" },
   { labelKey: "dashboard.admin.nav.comingSoon", href: "/dashboard/admin/coming-soon", icon: "comingSoon" },
   { labelKey: "dashboard.admin.nav.blog", href: "/dashboard/admin/blog", icon: "blog" },

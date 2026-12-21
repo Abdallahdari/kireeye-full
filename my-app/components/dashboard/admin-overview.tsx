@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Flag, ShieldCheck, Wallet, Sparkles, Users, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, Flag, House, MapPin, ShieldCheck, Sparkles, Users, UsersRound } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { RecentListings } from "@/components/dashboard/recent-listings";
@@ -10,7 +10,6 @@ import { DonutChart, BarList, type ChartDatum } from "@/components/ui/charts";
 import { useLanguage } from "@/components/language-provider";
 import type { Report, Role, User } from "@/lib/types";
 import * as api from "@/lib/api-client";
-import { formatUsd } from "@/lib/format";
 
 interface Counts {
   ALL: number;
@@ -19,8 +18,7 @@ interface Counts {
   SUPER_ADMIN: number;
   pendingApprovals: number;
   openReports: number;
-  revenueTotal: number;
-  revenueThisMonth: number;
+  listings: number;
 }
 
 interface ActivityItem {
@@ -45,9 +43,9 @@ export function AdminOverview({ currentUser }: { currentUser: User }) {
       api.listUsers({ role: "SUPER_ADMIN", limit: 1 }),
       api.listUsers({ role: "BUSINESS", businessApproval: "PENDING", limit: 1 }),
       api.listReports({ status: "OPEN", limit: 1 }),
-      api.listBillingBusinesses({ limit: 1 }),
+      api.listAllProperties({ limit: 1 }),
     ])
-      .then(([all, tenants, businesses, admins, pending, open, billing]) => {
+      .then(([all, tenants, businesses, admins, pending, open, listings]) => {
         if (cancelled) return;
         setCounts({
           ALL: all.pagination.total,
@@ -56,8 +54,7 @@ export function AdminOverview({ currentUser }: { currentUser: User }) {
           SUPER_ADMIN: admins.pagination.total,
           pendingApprovals: pending.pagination.total,
           openReports: open.pagination.total,
-          revenueTotal: billing.totals.revenueTotal,
-          revenueThisMonth: billing.totals.revenueThisMonth,
+          listings: listings.pagination.total,
         });
       })
       .catch(() => {
@@ -118,19 +115,14 @@ export function AdminOverview({ currentUser }: { currentUser: User }) {
       tone: "amber" as const,
     },
     { label: t("dashboard.admin.overview.openReports"), value: counts?.openReports, icon: Flag, tone: "violet" as const },
-    {
-      label: t("dashboard.admin.overview.totalPayments"),
-      value: counts ? formatUsd(counts.revenueTotal) : undefined,
-      hint: counts ? t("dashboard.admin.overview.paymentsThisMonth", { amount: formatUsd(counts.revenueThisMonth) }) : undefined,
-      icon: Wallet,
-      tone: "emerald" as const,
-    },
+    { label: t("dashboard.admin.overview.totalListings"), value: counts?.listings, icon: House, tone: "emerald" as const },
   ];
 
   const quickActions = [
     { label: t("dashboard.admin.nav.manageUsers"), href: "/dashboard/admin/users", icon: Users },
     { label: t("dashboard.admin.nav.businessApprovals"), href: "/dashboard/admin/business-approvals", icon: ShieldCheck },
     { label: t("dashboard.admin.nav.reports"), href: "/dashboard/admin/reports", icon: Flag },
+    { label: t("dashboard.admin.nav.locations"), href: "/dashboard/admin/locations", icon: MapPin },
   ];
 
   return (
@@ -160,7 +152,6 @@ export function AdminOverview({ currentUser }: { currentUser: User }) {
             tone={card.tone}
             label={card.label}
             value={card.value}
-            hint={"hint" in card ? card.hint : undefined}
           />
         ))}
       </div>

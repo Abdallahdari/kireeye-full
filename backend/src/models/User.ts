@@ -11,13 +11,6 @@ export interface IUser extends Document {
   // Chosen at registration; null for accounts created before cities existed
   // (and the seeded super admin).
   city: string | null;
-  // Billing (BUSINESS only). listingsPublishedCount is a lifetime counter —
-  // deleting a listing doesn't give a free slot back.
-  listingsPublishedCount: number;
-  subscriptionPaidUntil: Date | null;
-  // Whether listing visibility was last synced for a paid subscription; the
-  // expiry sweep uses it to find subscriptions that have just lapsed.
-  billingSyncedPaid: boolean;
   password: string;
   role: Role;
   businessApproval: BusinessApprovalStatus | null;
@@ -51,9 +44,6 @@ const userSchema = new Schema<IUser>(
     },
     phone: { type: String, required: true, trim: true },
     city: { type: String, trim: true, default: null, index: true },
-    listingsPublishedCount: { type: Number, default: 0, min: 0 },
-    subscriptionPaidUntil: { type: Date, default: null },
-    billingSyncedPaid: { type: Boolean, default: false, select: false },
     password: { type: String, required: true, select: false },
     role: {
       type: String,
@@ -86,7 +76,6 @@ const userSchema = new Schema<IUser>(
         delete (ret as Record<string, unknown>).emailVerificationExpires;
         delete (ret as Record<string, unknown>).passwordResetTokenHash;
         delete (ret as Record<string, unknown>).passwordResetExpires;
-        delete (ret as Record<string, unknown>).billingSyncedPaid;
         delete (ret as Record<string, unknown>).tokenVersion;
         delete (ret as Record<string, unknown>).__v;
         return ret;

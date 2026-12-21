@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { Building2, Download, Plus, Search, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Building2, Download, MapPin, Plus, Search, Smartphone, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -11,15 +10,12 @@ import { PaginationFooter } from "@/components/ui/pagination";
 import { PropertyCard } from "@/components/property-card";
 import { PropertyGridSkeleton } from "@/components/property-card-skeleton";
 import { PropertyForm } from "@/components/dashboard/property-form";
-import { selectClass } from "@/components/ui/city-select";
-import { BillingBanner } from "@/components/dashboard/billing-banner";
-import { formatUsd } from "@/lib/format";
+import { Select } from "@/components/ui/select";
 import { useLanguage } from "@/components/language-provider";
 import * as api from "@/lib/api-client";
-import { cn } from "@/lib/cn";
-import { SOMALI_CITIES } from "@/lib/locations";
+import { useCities } from "@/lib/locations";
 import { SOMALI_PROVIDERS } from "@/lib/somali-phone";
-import type { BillingSummary, Property } from "@/lib/types";
+import type { Property } from "@/lib/types";
 
 interface AdminFilters {
   q: string;
@@ -62,23 +58,7 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
   const [filters, setFilters] = useState<AdminFilters>(EMPTY_FILTERS);
   const [exporting, setExporting] = useState(false);
   const hasFilters = Boolean(filters.q || filters.city || filters.provider);
-  // Business mode: whether they can publish, and why not.
-  const [billing, setBilling] = useState<BillingSummary | null>(null);
-  const canPublish = billing?.canPublish ?? true;
-
-  const loadBilling = useCallback(() => {
-    if (isAdmin) return;
-    api
-      .getMyBilling()
-      .then(({ billing }) => setBilling(billing))
-      .catch(() => {
-        // The banner is informational; the server still enforces the limit.
-      });
-  }, [isAdmin]);
-
-  useEffect(() => {
-    loadBilling();
-  }, [loadBilling]);
+  const cities = useCities();
 
   useEffect(() => {
     let cancelled = false;
@@ -127,7 +107,6 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
   function handleCreated(property: Property) {
     setShowForm(false);
     setSuccess(t("listings.published"));
-    loadBilling();
     if (page === 1) {
       // Show the new listing straight from the response instead of waiting
       // on a refetch.
@@ -153,7 +132,6 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
     try {
       await api.deleteProperty(id);
       setSuccess(t("listings.deleted"));
-      loadBilling();
       // Step back a page if we just removed the last item on it; otherwise
       // refetch quietly so the next listing moves up to fill the gap.
       if (properties.length === 1 && page > 1) setPage(page - 1);
@@ -167,9 +145,7 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {!isAdmin && billing && <BillingBanner billing={billing} />}
-
-      {showForm && canPublish && (
+      {showForm && (
         <Card>
           <CardHeader title={t("listings.form.title")} subtitle={t("listings.form.subtitle")} className="mb-5" />
           <PropertyForm onCreated={handleCreated} onCancel={() => setShowForm(false)} />
@@ -193,13 +169,6 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
                   <Download className="h-4 w-4" />
                   {hasFilters ? t("listings.admin.exportFiltered") : t("listings.admin.exportAll")}
                 </Button>
-              ) : !canPublish ? (
-                <Link
-                  href="/dashboard/business/billing"
-                  className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700"
-                >
-                  {t("billing.payNow", { price: formatUsd(billing?.monthlyPriceUsd) })}
-                </Link>
               ) : (
                 !showForm && (
                   <Button onClick={() => { setSuccess(null); setShowForm(true); }}>
@@ -232,33 +201,32 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
               </label>
               <label>
                 <span className="sr-only">{t("listings.form.city")}</span>
-                <select
+                <Select
+                  size="sm"
+                  icon={MapPin}
+                  searchable
+                  aria-label={t("listings.form.city")}
                   value={draft.city}
-                  onChange={(e) => applyFilters({ ...draft, city: e.target.value })}
-                  className={cn(selectClass, "w-full text-sm")}
-                >
-                  <option value="">{t("properties.anyCity")}</option>
-                  {SOMALI_CITIES.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(city) => applyFilters({ ...draft, city })}
+                  options={[
+                    { value: "", label: t("properties.anyCity") },
+                    ...cities.map((city) => ({ value: city.name, label: city.name })),
+                  ]}
+                />
               </label>
               <label>
                 <span className="sr-only">{t("listings.admin.providerLabel")}</span>
-                <select
+                <Select
+                  size="sm"
+                  icon={Smartphone}
+                  aria-label={t("listings.admin.providerLabel")}
                   value={draft.provider}
-                  onChange={(e) => applyFilters({ ...draft, provider: e.target.value })}
-                  className={cn(selectClass, "w-full text-sm")}
-                >
-                  <option value="">{t("listings.admin.anyProvider")}</option>
-                  {SOMALI_PROVIDERS.map((provider) => (
-                    <option key={provider} value={provider}>
-                      {provider}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(provider) => applyFilters({ ...draft, provider })}
+                  options={[
+                    { value: "", label: t("listings.admin.anyProvider") },
+                    ...SOMALI_PROVIDERS.map((provider) => ({ value: provider, label: provider })),
+                  ]}
+                />
               </label>
               <div className="flex gap-2">
                 <Button type="submit" className="flex-1 lg:flex-none">
@@ -296,7 +264,6 @@ export function PropertyListings({ mode }: { mode: "business" | "admin" }) {
               description={isAdmin ? undefined : t("listings.emptyBusinessBody")}
               action={
                 !isAdmin &&
-                canPublish &&
                 !showForm && (
                   <Button onClick={() => setShowForm(true)}>
                     <Plus className="h-4 w-4" />

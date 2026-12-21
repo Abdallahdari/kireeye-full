@@ -63,93 +63,40 @@ export interface PropertyOwnerSummary {
   isActive?: boolean;
 }
 
+// RENT: price is monthly rent. SALE: price is the asking price (no deposit).
+export type ListingType = "RENT" | "SALE";
+
 export interface Property {
   _id: string;
   owner: PropertyOwnerSummary;
+  // Missing on listings created before sales existed; those are rentals.
+  listingType?: ListingType;
   city: string;
   neighborhood: string;
   description: string;
   phone: string;
   rooms: number;
   bathrooms: number;
-  // US dollars: monthly rent and one-off security deposit.
+  // US dollars: monthly rent (or sale price) and one-off security deposit (0 for sales).
   price: number;
   deposit: number;
   images: string[];
-  // Only on the owner's and admin's lists: hidden from the public site because
-  // the owner is over the free allowance without a subscription.
-  billingHidden?: boolean;
+  // Optional details; older listings have none of them.
+  sizeSqm?: number;
+  floor?: number;
+  furnished?: boolean;
+  parking?: boolean;
+  // Map pin set by the poster.
+  location?: { lat: number; lng: number };
   createdAt: string;
   updatedAt: string;
 }
 
-// FREE: within the free allowance. PAID: active subscription.
-// UNPAID: allowance used, no subscription — can't publish, extras hidden.
-export type BillingStatus = "FREE" | "PAID" | "UNPAID";
-
-export type PaymentStatus = "PENDING" | "SUCCEEDED" | "FAILED";
-
-export interface Payment {
+// A city on the admin-managed list, with the neighborhoods suggested for it.
+export interface City {
   _id: string;
-  amount: number;
-  currency: string;
-  method: "WAAFIPAY" | "MANUAL";
-  status: PaymentStatus;
-  phone: string | null;
-  periodStart: string | null;
-  periodEnd: string | null;
-  transactionId: string | null;
-  responseMessage: string | null;
-  note: string | null;
-  completedAt: string | null;
-  createdAt: string;
-}
-
-export interface BillingSummary {
-  status: BillingStatus;
-  canPublish: boolean;
-  freeListingLimit: number;
-  listingsPublished: number;
-  freeListingsRemaining: number;
-  currentListings: number;
-  hiddenListings: number;
-  subscriptionPaidUntil: string | null;
-  monthlyPriceUsd: number;
-  currency: string;
-  paymentsEnabled: boolean;
-  // Mock/sandbox payments — no real money moves.
-  testMode: boolean;
-  totalPaid: number;
-  pendingPayment: Payment | null;
-  payments: Payment[];
-}
-
-export interface BusinessBillingRow {
-  _id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  city: string | null;
-  isActive: boolean;
-  createdAt: string;
-  status: BillingStatus;
-  listingsPublished: number;
-  currentListings: number;
-  hiddenListings: number;
-  totalPaid: number;
-  paymentsCount: number;
-  lastPaymentAt: string | null;
-  subscriptionPaidUntil: string | null;
-}
-
-export interface BillingTotals {
-  paid: number;
-  unpaid: number;
-  free: number;
-  revenueTotal: number;
-  revenueThisMonth: number;
-  monthlyPriceUsd: number;
+  name: string;
+  neighborhoods: string[];
 }
 
 // A slide in the home page hero's "Coming soon" slider, managed by admins.

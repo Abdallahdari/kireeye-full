@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "components/dashboard/admin-locations.tsx"
+        ],
+        "createdAt": "2026-12-19T10:55:39.241Z",
+        "reason": "Claude: false positive — the gray icon sits on white; the red-50 background only appears on hover, when the icon also turns red-600"
+      }
+    ]
+  }
+}

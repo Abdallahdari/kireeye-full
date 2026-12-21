@@ -5,8 +5,10 @@ import * as propertyService from "../services/property.service";
 import { recordAuditLog } from "../services/auditLog.service";
 import { AuditAction } from "../types";
 import { CreatePropertyInput } from "../validators/property.validators";
+import { logger } from "../utils/logger";
 
 type ListQuery = {
+  listingType?: "RENT" | "SALE";
   city?: string;
   neighborhood?: string;
   minPrice?: number;
@@ -39,19 +41,17 @@ export const createProperty = asyncHandler(async (req: Request, res: Response) =
   }
 
   const files = Array.isArray(req.files) ? req.files : [];
-  const property = await propertyService.createProperty(
-    req.user._id.toString(),
-    req.body as CreatePropertyInput,
-    files
-  );
+  const property = await propertyService.createProperty(req.user, req.body as CreatePropertyInput, files);
 
-  await recordAuditLog({
+  // Written in the background: the listing is already saved, so the poster
+  // shouldn't wait another database round trip for the log entry.
+  recordAuditLog({
     actor: req.user._id,
     action: AuditAction.PROPERTY_CREATED,
     ip: req.ip,
     userAgent: req.get("user-agent"),
     metadata: { propertyId: property._id.toString() },
-  });
+  }).catch((err) => logger.error("Failed to record listing audit log", err));
 
   res.status(201).json({ success: true, message: "Listing published", data: { property } });
 });
@@ -106,7 +106,7 @@ export const exportProperties = asyncHandler(async (req: Request, res: Response)
     metadata: { filters, rows: rowCount - 1 },
   });
 
-  const filename = `kireeye-listings-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const filename = `guryo-listings-${new Date().toISOString().slice(0, 10)}.xlsx`;
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
   res.setHeader("Cache-Control", "no-store");

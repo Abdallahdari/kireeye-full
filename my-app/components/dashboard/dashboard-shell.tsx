@@ -165,8 +165,8 @@ export function DashboardShell({
 
   return (
     <div className="flex w-full flex-1 bg-zinc-50">
-      <DashboardSidebar items={navItems} brand="kireeye" collapsed={collapsed} onToggleCollapsed={toggle} />
-      <MobileSidebarDrawer items={navItems} brand="kireeye" open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <DashboardSidebar items={navItems} brand="guryo" collapsed={collapsed} onToggleCollapsed={toggle} />
+      <MobileSidebarDrawer items={navItems} brand="guryo" open={mobileOpen} onClose={() => setMobileOpen(false)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardTopbar

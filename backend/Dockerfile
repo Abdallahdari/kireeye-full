@@ -32,6 +32,8 @@ RUN mkdir -p /app/uploads && chown nodejs:nodejs /app/uploads
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# Photo embedded in every email (see services/emailTemplates.ts).
+COPY assets ./assets
 COPY package.json ./
 
 USER nodejs

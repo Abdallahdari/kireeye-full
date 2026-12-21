@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, BedDouble, Building2, EyeOff } from "lucide-react";
+import { ArrowRight, BedDouble, Building2 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useLanguage } from "@/components/language-provider";
-import { formatDate, formatUsd } from "@/lib/format";
+import { formatDate, formatUsd, isForSale } from "@/lib/format";
 import * as api from "@/lib/api-client";
 import type { Property } from "@/lib/types";
 
@@ -107,18 +107,14 @@ export function RecentListings({ mode }: { mode: "business" | "admin" }) {
                       </span>
                     )}
                     <span>{formatDate(property.createdAt)}</span>
-                    {property.billingHidden && (
-                      <span className="inline-flex items-center gap-1 font-medium text-amber-600">
-                        <EyeOff className="h-3.5 w-3.5" />
-                        {t("billing.hiddenBadge")}
-                      </span>
-                    )}
                   </p>
                 </div>
 
                 <p className="shrink-0 text-right text-sm font-semibold text-zinc-900">
                   {formatUsd(property.price)}
-                  <span className="block text-xs font-normal text-zinc-400">{t("listings.perMonth")}</span>
+                  <span className="block text-xs font-normal text-zinc-500">
+                    {isForSale(property) ? t("listings.forSale") : t("listings.perMonth")}
+                  </span>
                 </p>
               </Link>
             </li>

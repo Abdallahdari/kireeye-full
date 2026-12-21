@@ -11,7 +11,7 @@ export default function Loading() {
         <Bone className="h-9 w-2/3 sm:w-1/2" />
 
         <div className="flex flex-col gap-3">
-          <Bone className="aspect-[16/10] w-full rounded-2xl sm:aspect-[16/8]" />
+          <Bone className="h-64 w-full rounded-2xl sm:h-80 lg:h-[360px]" />
           <div className="flex gap-2">
             {Array.from({ length: 4 }, (_, i) => (
               <Bone key={i} className="h-16 w-24 rounded-lg" />

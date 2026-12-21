@@ -1,6 +1,6 @@
-# Kireeye — Home Rental Platform for Somalia
+# Guryo — Home Rental Platform for Somalia
 
-Kireeye is a full-stack home-rental marketplace built for the Somali market. Businesses (landlords and agencies) publish rental listings with photos, tenants browse and contact them, and a super admin moderates accounts, listings, and reports and manages billing. Businesses pay a monthly subscription through **WaafiPay** mobile money (EVC Plus, ZAAD, SAHAL).
+Guryo is a full-stack home-rental marketplace built for the Somali market. Businesses (landlords and agencies) publish rental listings with photos, tenants browse and contact them, and a super admin moderates accounts, listings, and reports and manages the list of cities and neighborhoods. Listing is free.
 
 The UI is available in **English and Somali**, and the app validates Somali phone numbers and recognizes Somali cities and mobile carriers (e.g. Hormuud).
 
@@ -13,7 +13,7 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 - [Architecture](#architecture)
 - [Project Structure](#project-structure)
 - [User Roles](#user-roles)
-- [Billing Model](#billing-model)
+- [Cities and Neighborhoods](#cities-and-neighborhoods)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Option A — Run with Docker Compose](#option-a--run-with-docker-compose)
@@ -38,7 +38,6 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 - Register as a business (a super admin must approve the account)
 - Create listings with 1–4 images (JPEG/PNG/WebP; resized in the browser to 1600px, 2 MB max each)
 - Manage their own listings from a business dashboard
-- See their billing status and free-listing allowance, and pay the subscription with mobile money
 
 ### For the super admin
 - Overview dashboard with stats and charts
@@ -46,9 +45,8 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 - Manage users: activate/suspend accounts and change roles
 - View and moderate every listing, with search by poster name/email/phone and by mobile provider
 - Review and resolve user reports
-- Billing dashboard showing every business's status (FREE / PAID / UNPAID) and the amount paid
-- Record off-app payments (cash, bank transfer)
-- Export listings and billing data to **Excel (.xlsx)**
+- Manage the cities and neighborhoods offered in every city and neighborhood picker
+- Export listings to **Excel (.xlsx)**
 - Every sensitive action is written to an **audit log**
 
 ### Platform
@@ -70,7 +68,6 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 | **Validation** | Zod |
 | **File uploads** | Multer (images stored on disk) |
 | **Email** | Nodemailer (Gmail SMTP) |
-| **Payments** | WaafiPay API (EVC Plus / ZAAD / SAHAL) |
 | **Excel export** | ExcelJS |
 | **API docs** | swagger-jsdoc + swagger-ui-express |
 | **Security** | Helmet, CORS, express-rate-limit |
@@ -86,7 +83,7 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 │   Browser    │ ─────▶ │  Frontend (Next.js :3000) │ ─────▶ │ Backend (Express   │ ─────▶ │  MongoDB  │
 │              │  /api/*│  - pages & dashboards     │rewrite │  :5000, /api/*)    │        │  (Atlas)  │
 └──────────────┘        │  - proxies /api/* to the  │        │  - auth, listings, │        └───────────┘
-                        │    backend                │        │    billing, admin  │ ─────▶ WaafiPay API
+                        │    backend                │        │    admin           │
                         └───────────────────────────┘        │  - uploads on disk │ ─────▶ Gmail SMTP
                                                              └────────────────────┘
 ```
@@ -111,14 +108,14 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 │       ├── server.ts           # Entry point (connects DB, starts server)
 │       ├── app.ts              # Express app: middleware, /health, /api-docs, routes
 │       ├── config/             # env loading/validation, DB connection, Swagger spec
-│       ├── routes/             # auth, users, reports, properties, billing
+│       ├── routes/             # auth, users, reports, properties, locations
 │       ├── controllers/        # HTTP layer: reads the request, calls services
-│       ├── services/           # Business logic (auth, billing, WaafiPay, mailer, audit log…)
-│       ├── models/             # Mongoose schemas: User, Property, Report, Payment, AuditLog
+│       ├── services/           # Business logic (auth, listings, locations, mailer, audit log…)
+│       ├── models/             # Mongoose schemas: User, Property, City, Report, AuditLog
 │       ├── middleware/         # authenticate, requireRole, validate, rateLimit, upload, errorHandler
 │       ├── validators/         # Zod schemas for every endpoint
 │       ├── utils/              # JWT, cookies, Excel, search, Somali phone/city helpers…
-│       └── types/              # Shared enums (Role, AuditAction, BillingStatus…)
+│       └── types/              # Shared enums (Role, AuditAction…)
 └── my-app/                     # Next.js frontend
     ├── Dockerfile
     ├── .env.local.example      # Copy to .env.local
@@ -128,8 +125,8 @@ The UI is available in **English and Somali**, and the app validates Somali phon
     │   ├── login/ register/ forgot-password/ reset-password/ verify-email/
     │   ├── properties/         # Public listing browser + listing detail ([id])
     │   └── dashboard/
-    │       ├── admin/          # Overview, users, business approvals, listings, reports, billing, profile
-    │       ├── business/       # Overview, listings, bookings, billing, profile
+    │       ├── admin/          # Overview, users, business approvals, listings, reports, locations, profile
+    │       ├── business/       # Overview, listings, bookings, profile
     │       └── report/         # Report a user/listing
     ├── components/
     │   ├── dashboard/          # Sidebar, topbar, stat cards, forms, tables per role
@@ -150,24 +147,19 @@ The UI is available in **English and Somali**, and the app validates Somali phon
 | Role | How it is created | What it can do |
 |---|---|---|
 | **TENANT** | Public registration | Browse listings, report users/listings |
-| **BUSINESS** | Public registration, then **approval by the super admin** | Everything a tenant can do, plus create and manage listings and pay the subscription |
-| **SUPER_ADMIN** | **Only** by the seed script (`npm run seed:admin`) | Full admin panel: users, approvals, listings, reports, billing, exports |
+| **BUSINESS** | Public registration, then **approval by the super admin** | Everything a tenant can do, plus create and manage listings |
+| **SUPER_ADMIN** | **Only** by the seed script (`npm run seed:admin`) | Full admin panel: users, approvals, listings, reports, locations, exports |
 
 A business account starts as `PENDING`. It can publish listings only after an admin sets it to `APPROVED`. Suspended accounts (`isActive = false`) can't log in, and their listings are hidden from the public site.
 
 ---
 
-## Billing Model
+## Cities and Neighborhoods
 
-- Every business gets **`FREE_LISTING_LIMIT` free listings** (default: 5, over the lifetime of the account).
-- To publish more, the business needs an **active monthly subscription** (`SUBSCRIPTION_PRICE_USD`, default: $10/month).
-- Billing statuses:
-  - **FREE**: still within the free allowance
-  - **PAID**: subscription active (paid until a future date)
-  - **UNPAID**: free allowance used up and no active subscription. The business can't publish, and its listings beyond the free ones are hidden from the public.
-- **Paying online:** the business enters their phone number, and the backend starts a WaafiPay request and returns `202` with a `PENDING` payment. The customer approves on their phone, and the frontend polls `GET /api/billing/payments/:id` until the payment is `SUCCEEDED` or `FAILED`.
-- **Paying offline:** the super admin can record a cash or bank payment, which adds one month.
-- `WAAFI_MODE=mock` simulates instant successful payments for development. Mock mode is refused when `NODE_ENV=production`.
+- Cities and their neighborhoods are stored in MongoDB (`City` model) and managed by the super admin under **Dashboard → Locations**.
+- On the first start, when the collection is empty, the backend adds a starting list of 18 cities and Mogadishu's districts.
+- Registration and new listings must use a city from the list. Neighborhoods are suggestions: businesses can still type one that isn't listed.
+- Removing a city or neighborhood only takes it off the pickers; accounts and listings that already use it keep it.
 
 ---
 
@@ -259,13 +251,8 @@ Log in at http://localhost:3000/login with that email and password to open the a
 | `AUTH_RATE_LIMIT_MAX` | Max auth requests per window | `20` |
 | `SMTP_HOST` / `SMTP_PORT` | SMTP server | `smtp.gmail.com` / `465` |
 | `SMTP_USER` / `SMTP_PASS` | Gmail address and a 16-character **App Password**. Leave empty to log emails to the console. | — |
-| `EMAIL_FROM` | Sender shown in emails | `Kireeye <you@gmail.com>` |
+| `EMAIL_FROM` | Sender shown in emails | `Guryo <you@gmail.com>` |
 | `CONTACT_EMAIL` | Inbox that receives contact-form messages | defaults to `SMTP_USER` |
-| `FREE_LISTING_LIMIT` | Free listings per business | `5` |
-| `SUBSCRIPTION_PRICE_USD` | Monthly subscription price | `10` |
-| `WAAFI_MODE` | `live`, `sandbox`, or `mock` | `mock` in development |
-| `WAAFI_MERCHANT_UID` / `WAAFI_API_USER_ID` / `WAAFI_API_KEY` | WaafiPay credentials (from merchant.waafipay.com) | — |
-| `WAAFI_API_URL` | Optional override of the WaafiPay endpoint | live/sandbox default |
 
 ### Frontend — `my-app/.env.local`
 
@@ -304,15 +291,14 @@ All endpoints are under `/api`. Full interactive documentation, with request and
 | GET | `/all` | SUPER_ADMIN | Every listing, with search (`q`) and a mobile-provider filter (`provider`) |
 | GET | `/export` | SUPER_ADMIN | Download listings as Excel (audited) |
 
-### Billing — `/api/billing`
+### Locations — `/api/locations`
 | Method | Path | Access | Description |
 |---|---|---|---|
-| GET | `/me` | BUSINESS | Billing status, free allowance, and payment history |
-| POST | `/payments` | BUSINESS | Start a one-month subscription payment via WaafiPay |
-| GET | `/payments/:id` | BUSINESS | Check a payment's status (`PENDING` / `SUCCEEDED` / `FAILED`) |
-| GET | `/businesses` | SUPER_ADMIN | All businesses with billing status and totals |
-| GET | `/businesses/export` | SUPER_ADMIN | Download businesses and payments as Excel |
-| POST | `/businesses/:id/payments` | SUPER_ADMIN | Record an offline payment (adds one month) |
+| GET | `/` | Public | Cities (sorted by name) with their neighborhoods |
+| POST | `/` | SUPER_ADMIN | Add a city |
+| DELETE | `/:id` | SUPER_ADMIN | Remove a city from the pickers |
+| POST | `/:id/neighborhoods` | SUPER_ADMIN | Add a neighborhood to a city |
+| DELETE | `/:id/neighborhoods?name=` | SUPER_ADMIN | Remove a neighborhood from a city |
 
 ### Users — `/api/users` (SUPER_ADMIN only)
 | Method | Path | Description |
@@ -348,9 +334,9 @@ All endpoints are under `/api`. Full interactive documentation, with request and
 
 | Model | Key fields |
 |---|---|
-| **User** | `firstName`, `lastName`, `email`, `phone`, `city`, `role`, `businessApproval`, `isEmailVerified`, `isActive`, `listingsPublishedCount`, `subscriptionPaidUntil`, `lastLoginAt`, plus hashed tokens for email verification and password reset |
-| **Property** | `owner`, `city`, `neighborhood`, `description`, `phone`, `rooms`, `bathrooms`, `price` (USD/month), `deposit`, `images[]`, `billingHidden` |
-| **Payment** | `user`, `amount`, `currency`, `method`, `status`, `phone`, `periodStart`, `periodEnd`, `transactionId`, `recordedBy`, `note`, `completedAt` |
+| **User** | `firstName`, `lastName`, `email`, `phone`, `city`, `role`, `businessApproval`, `isEmailVerified`, `isActive`, `lastLoginAt`, plus hashed tokens for email verification and password reset |
+| **Property** | `owner`, `city`, `neighborhood`, `description`, `phone`, `rooms`, `bathrooms`, `price` (USD/month), `deposit`, `images[]` |
+| **City** | `name`, `neighborhoods[]` |
 | **Report** | `reporter`, `reportedUser`, `property`, `reason`, `details`, `status` |
 | **AuditLog** | `actor`, `action`, `targetUser`, `ip`, `userAgent`, `metadata` |
 
@@ -366,7 +352,7 @@ All endpoints are under `/api`. Full interactive documentation, with request and
 - **Helmet** sets security headers, and **CORS** only allows `CLIENT_URL`.
 - Every request body, query, and URL parameter is validated with **Zod**.
 - **Role-based access control** (`requireRole`) protects the admin and business endpoints.
-- An **audit log** records logins, role and status changes, approvals, payments, and data exports.
+- An **audit log** records logins, role and status changes, approvals, and data exports.
 - Docker images run as a **non-root user**.
 
 ---

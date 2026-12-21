@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getProperty } from "@/lib/api-server";
-import { formatUsd } from "@/lib/format";
+import { formatUsd, isForSale } from "@/lib/format";
 import { PropertyDetail } from "@/components/property-detail";
 
 type Props = { params: Promise<{ id: string }> };
@@ -9,12 +9,14 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const property = await getProperty(id);
-  if (!property) return { title: "Listing not found — Kireeye" };
+  if (!property) return { title: "Listing not found — Guryo" };
 
-  const title = `${property.neighborhood}, ${property.city} · ${formatUsd(property.price)}/month — Kireeye`;
+  const price = isForSale(property) ? `${formatUsd(property.price)} for sale` : `${formatUsd(property.price)}/month`;
+  const title = `${property.neighborhood}, ${property.city} · ${price} — Guryo`;
   return {
     title,
     description: property.description.slice(0, 160),
+    alternates: { canonical: `/properties/${property._id}` },
     openGraph: { title, images: property.images.slice(0, 1) },
   };
 }

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { BlogList } from "@/components/blog-list";
 
 export const metadata: Metadata = {
-  title: "Blog — Kireeye",
-  description: "Renting tips, neighborhood guides and news from the Kireeye team.",
+  title: "Blog — Guryo",
+  description: "Renting tips, neighborhood guides and news from the Guryo team.",
 };
 
 export default function BlogPage() {

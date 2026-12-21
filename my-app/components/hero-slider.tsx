@@ -8,7 +8,15 @@ import "swiper/css";
 import "swiper/css/effect-fade";
 import "swiper/css/pagination";
 
-const HERO_IMAGES = ["/hero/hero-1.jpg", "/hero/hero-2.jpg", "/hero/hero-3.jpg"];
+// Buildings alternate with the coast. Each photo's focal point keeps the subject in
+// frame on narrow (phone) screens, where the sides get cropped.
+const HERO_IMAGES = [
+  { src: "/hero/hero-1.jpg", focus: "center" },
+  { src: "/hero/beach.jpg", focus: "60% center" },
+  { src: "/home/modern-villa.jpg", focus: "center 40%" },
+  { src: "/hero/hero-2.jpg", focus: "center" },
+  { src: "/hero/hero-3.jpg", focus: "center" },
+];
 
 /**
  * Full-width hero under the navbar: a fading Swiper of background photos
@@ -29,12 +37,12 @@ export function HeroSlider({ children }: { children: ReactNode }) {
           pagination={{ el: ".hero-pagination", clickable: true }}
           className="h-full w-full"
         >
-          {HERO_IMAGES.map((src) => (
-            <SwiperSlide key={src}>
+          {HERO_IMAGES.map(({ src, focus }) => (
+            <SwiperSlide key={src} className="overflow-hidden">
               <div
                 aria-hidden
-                className="h-full w-full bg-cover bg-center"
-                style={{ backgroundImage: `url(${src})` }}
+                className="hero-slide-photo h-full w-full bg-cover"
+                style={{ backgroundImage: `url(${src})`, backgroundPosition: focus }}
               />
             </SwiperSlide>
           ))}

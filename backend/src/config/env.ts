@@ -65,46 +65,9 @@ export const env = {
     port: Number(process.env.SMTP_PORT ?? 465),
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from: process.env.EMAIL_FROM ?? `Kireeye <${process.env.SMTP_USER ?? "no-reply@kireeye.local"}>`,
+    from: process.env.EMAIL_FROM ?? `Guryo <${process.env.SMTP_USER ?? "no-reply@guryo.local"}>`,
   },
 
   // Inbox that receives contact-form messages. Defaults to the SMTP account.
   contactEmail: process.env.CONTACT_EMAIL ?? process.env.SMTP_USER,
-
-  billing: {
-    // Lifetime number of listings a business can publish before it needs a
-    // paid subscription.
-    freeListingLimit: Number(process.env.FREE_LISTING_LIMIT ?? 5),
-    monthlyPriceUsd: Number(process.env.SUBSCRIPTION_PRICE_USD ?? 10),
-  },
-
-  // WaafiPay (EVC Plus / ZAAD / SAHAL mobile-wallet payments).
-  //   live    — real payments against WAAFI_API_URL (defaults to production)
-  //   sandbox — WaafiPay's test environment, needs sandbox credentials
-  //   mock    — no network calls; approves instantly (numbers ending in 0000
-  //             are declined). Default when no credentials are set outside
-  //             production. Never allowed in production.
-  waafi: (() => {
-    const hasCredentials = Boolean(
-      process.env.WAAFI_MERCHANT_UID && process.env.WAAFI_API_USER_ID && process.env.WAAFI_API_KEY
-    );
-    const isProduction = process.env.NODE_ENV === "production";
-    const mode = (process.env.WAAFI_MODE ?? (hasCredentials ? (isProduction ? "live" : "sandbox") : isProduction ? "disabled" : "mock")) as
-      | "live"
-      | "sandbox"
-      | "mock"
-      | "disabled";
-
-    return {
-      mode: isProduction && mode === "mock" ? "disabled" : mode,
-      url:
-        process.env.WAAFI_API_URL ??
-        (mode === "live" ? "https://api.waafipay.net/asm" : "https://sandbox.waafipay.com/asm"),
-      merchantUid: process.env.WAAFI_MERCHANT_UID ?? "",
-      apiUserId: process.env.WAAFI_API_USER_ID ?? "",
-      apiKey: process.env.WAAFI_API_KEY ?? "",
-      // The customer approves on their phone, so the API call can take a while.
-      timeoutMs: Number(process.env.WAAFI_TIMEOUT_MS ?? 180_000),
-    };
-  })(),
 };

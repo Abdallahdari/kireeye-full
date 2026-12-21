@@ -6,6 +6,7 @@ import { sendVerificationEmail, sendPasswordResetEmail } from "./mailer.service"
 import { RegisterInput } from "../validators/auth.validators";
 import { env } from "../config/env";
 import { Role, BusinessApprovalStatus } from "../types";
+import { resolveCityName } from "./location.service";
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
@@ -16,12 +17,14 @@ export async function registerUser(input: RegisterInput): Promise<IUser> {
     throw new AppError("An account with this email already exists", 409);
   }
 
+  const city = await resolveCityName(input.city);
+
   const user = await User.create({
     firstName: input.firstName,
     lastName: input.lastName,
     email: input.email.toLowerCase(),
     phone: input.phone,
-    city: input.city,
+    city,
     password: input.password,
     role: input.role,
     businessApproval: input.role === Role.BUSINESS ? BusinessApprovalStatus.PENDING : null,
