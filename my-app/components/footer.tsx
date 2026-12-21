@@ -36,6 +36,7 @@ export function Footer() {
     {
       title: t("footer.company"),
       links: [
+        { href: "/about", label: t("nav.about") },
         { href: "/#how-it-works", label: t("nav.howItWorks") },
         { href: "/blog", label: t("nav.blog") },
         { href: "/contact?topic=SUPPORT", label: t("nav.support") },
