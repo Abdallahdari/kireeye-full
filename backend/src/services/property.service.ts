@@ -8,7 +8,7 @@ import { CreatePropertyInput } from "../validators/property.validators";
 import { deletePropertyImages, propertyImageUrl } from "../middleware/upload";
 import { SOMALI_CARRIERS, normalizeSomaliPhone } from "../utils/somaliPhone";
 import { escapeRegex, nationalDigits } from "../utils/search";
-import { resolveCityName } from "./location.service";
+import { ensureNeighborhood, resolveCityName } from "./location.service";
 import { styleHeaderRow, USD_FORMAT, DATE_TIME_FORMAT } from "../utils/excel";
 import { logger } from "../utils/logger";
 
@@ -71,11 +71,14 @@ export async function createProperty(
   }
 
   const city = await resolveCityName(input.city);
+  // A neighborhood not yet on the city's list is added to it, so the next poster sees it.
+  const neighborhood = await ensureNeighborhood(city, input.neighborhood);
 
   const property = await Property.create({
     owner: owner._id,
     ...input,
     city,
+    neighborhood,
     images: files.map((f) => propertyImageUrl(f.filename)),
   });
 

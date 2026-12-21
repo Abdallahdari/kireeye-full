@@ -10,7 +10,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useLanguage } from "@/components/language-provider";
 import * as api from "@/lib/api-client";
 import { SOMALI_NATIONAL_NUMBER_LENGTH, toSomaliNationalDigits } from "@/lib/somali-phone";
-import { neighborhoodsOf, useCities } from "@/lib/locations";
+import { neighborhoodsOf, setCities, useCities } from "@/lib/locations";
 import { CitySelect } from "@/components/ui/city-select";
 import { Combobox } from "@/components/ui/select";
 import { MAX_ORIGINAL_IMAGE_BYTES, MAX_UPLOAD_IMAGE_BYTES, resizeImage } from "@/lib/resize-image";
@@ -42,6 +42,8 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
   // Default to the business's own city from registration (the backend checks it is on the list).
   const [city, setCity] = useState<string>(() => user?.city ?? "");
   const [neighborhood, setNeighborhood] = useState("");
+  // Feedback after adding a new neighborhood to the city's list.
+  const [neighborhoodNote, setNeighborhoodNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState(() => (user ? toSomaliNationalDigits(user.phone) : ""));
   const [rooms, setRooms] = useState("1");
@@ -105,6 +107,22 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
       URL.revokeObjectURL(prev[index].previewUrl);
       return prev.filter((_, i) => i !== index);
     });
+  }
+
+  async function addNeighborhood(name: string) {
+    const cityRecord = cities.find((c) => c.name.toLowerCase() === city.toLowerCase());
+    if (!cityRecord) return;
+    setNeighborhood(name);
+    setNeighborhoodNote(null);
+    try {
+      const { city: updated } = await api.addNeighborhood(cityRecord._id, name);
+      setCities(cities.map((c) => (c._id === updated._id ? updated : c)));
+      const stored = updated.neighborhoods.find((n) => n.toLowerCase() === name.toLowerCase()) ?? name;
+      setNeighborhood(stored);
+      setNeighborhoodNote({ ok: true, text: t("listings.form.neighborhoodAdded", { name: stored, city: updated.name }) });
+    } catch (err) {
+      setNeighborhoodNote({ ok: false, text: err instanceof api.ApiClientError ? err.message : t("listings.form.errorGeneric") });
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -191,8 +209,18 @@ export function PropertyForm({ onCreated, onCancel }: { onCreated: (property: Pr
             suggestions={neighborhoodsOf(cities, city)}
             placeholder="Hodan"
             value={neighborhood}
-            onChange={setNeighborhood}
+            onChange={(v) => {
+              setNeighborhood(v);
+              setNeighborhoodNote(null);
+            }}
+            onCreate={city ? addNeighborhood : undefined}
+            createLabel={(name) => t("listings.form.neighborhoodAdd", { name, city })}
           />
+          {neighborhoodNote ? (
+            <span className={cn("text-xs", neighborhoodNote.ok ? "text-emerald-700" : "text-rose-700")}>{neighborhoodNote.text}</span>
+          ) : (
+            city && <span className="text-xs text-zinc-500">{t("listings.form.neighborhoodHint", { city })}</span>
+          )}
         </label>
 
         <Field

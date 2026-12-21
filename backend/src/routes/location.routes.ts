@@ -68,7 +68,7 @@ router.delete(
  * /locations/{id}/neighborhoods:
  *   post:
  *     tags: [Locations]
- *     summary: Add a neighborhood to a city (SUPER_ADMIN only)
+ *     summary: Add a neighborhood to a city (SUPER_ADMIN or approved BUSINESS)
  *     security: [{ cookieAuth: [] }]
  *     parameters:
  *       - { in: path, name: id, required: true, schema: { type: string } }
@@ -96,7 +96,7 @@ router.delete(
 router.post(
   "/:id/neighborhoods",
   authenticate,
-  requireRole(Role.SUPER_ADMIN),
+  requireRole(Role.SUPER_ADMIN, Role.BUSINESS),
   validate(addNeighborhoodSchema),
   locationController.addNeighborhood
 );

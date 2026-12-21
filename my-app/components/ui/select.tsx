@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Search, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Plus, Search, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useLanguage } from "@/components/language-provider";
 
@@ -460,6 +460,10 @@ export interface ComboboxProps {
   variant?: Variant;
   className?: string;
   inputClassName?: string;
+  /** When set, typing a name that isn't a suggestion offers an "add" row that calls this. */
+  onCreate?: (text: string) => void;
+  /** Label of the "add" row, e.g. (text) => `Add "${text}"`. */
+  createLabel?: (text: string) => string;
 }
 
 export function Combobox({
@@ -478,6 +482,8 @@ export function Combobox({
   variant = "outline",
   className,
   inputClassName,
+  onCreate,
+  createLabel,
 }: ComboboxProps) {
   const uid = useId();
   const listId = `${uid}-list`;
@@ -498,7 +504,12 @@ export function Combobox({
 
   const q = value.trim().toLowerCase();
   const visible = typed && q ? rankMatches(suggestions, (s) => s, q) : [...suggestions];
-  const showPanel = open && visible.length > 0;
+  const createText = value.trim().replace(/\s+/g, " ");
+  const canCreate =
+    !!onCreate && createText.length >= (minLength ?? 1) && !suggestions.some((s) => s.toLowerCase() === q);
+  // The "add" row sits after the suggestions, at index visible.length.
+  const rowCount = visible.length + (canCreate ? 1 : 0);
+  const showPanel = open && rowCount > 0;
 
   useEffect(() => {
     if (showPanel && active >= 0) scrollOptionIntoView(optionId(active));
@@ -517,19 +528,28 @@ export function Combobox({
     inputRef.current?.focus();
   }
 
+  function create() {
+    setOpen(false);
+    setTyped(false);
+    onCreate?.(createText);
+  }
+
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) {
         setOpen(true);
         setActive(0);
-      } else setActive((i) => Math.min(visible.length - 1, i + 1));
+      } else setActive((i) => Math.min(rowCount - 1, i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(0, i - 1));
     } else if (e.key === "Enter" && showPanel && visible[active]) {
       e.preventDefault();
       pick(visible[active]);
+    } else if (e.key === "Enter" && showPanel && canCreate && active === visible.length) {
+      e.preventDefault();
+      create();
     } else if (e.key === "Escape" && open) {
       e.preventDefault();
       setOpen(false);
@@ -597,6 +617,26 @@ export function Combobox({
                 onHover={() => setActive(i)}
               />
             ))}
+            {canCreate && (
+              <li
+                id={optionId(visible.length)}
+                role="option"
+                aria-selected={false}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  create();
+                }}
+                onPointerMove={() => setActive(visible.length)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-rose-700 transition-colors",
+                  visible.length > 0 && "mt-1 border-t border-zinc-100",
+                  active === visible.length ? "bg-rose-50" : "",
+                )}
+              >
+                <Plus aria-hidden className="h-4 w-4 shrink-0" />
+                <span className="truncate">{createLabel ? createLabel(createText) : createText}</span>
+              </li>
+            )}
           </ul>
         </Panel>
       )}

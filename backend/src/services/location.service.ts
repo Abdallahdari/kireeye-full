@@ -1,7 +1,8 @@
 import { City, ICity } from "../models/City";
 import { AppError } from "../utils/AppError";
 import { escapeRegex } from "../utils/search";
-import { SEED_CITIES, SEED_MOGADISHU_DISTRICTS } from "../utils/somaliCities";
+import mongoose from "mongoose";
+import { NEIGHBORHOODS_VERSION, SEED_CITIES, SEED_NEIGHBORHOODS } from "../utils/somaliCities";
 import { logger } from "../utils/logger";
 
 function key(name: string): string {
@@ -12,17 +13,43 @@ function byName(a: string, b: string): number {
   return a.localeCompare(b, "en", { sensitivity: "base" });
 }
 
-/** First start only: copies the built-in city list into the database. */
+/** Records which one-time location updates have run, so each runs only once. */
+function migrations() {
+  return mongoose.connection.collection<{ _id: string; appliedAt: Date }>("migrations");
+}
+
+/**
+ * First start: copies the built-in city list into the database. On a database that
+ * already has cities, adds the built-in neighborhoods each existing city is missing,
+ * once per NEIGHBORHOODS_VERSION. Nothing is removed, and deleted cities aren't re-added.
+ */
 export async function seedCities(): Promise<void> {
-  if ((await City.estimatedDocumentCount()) > 0) return;
-  await City.insertMany(
-    SEED_CITIES.map((name) => ({
-      name,
-      nameKey: key(name),
-      neighborhoods: name === "Mogadishu" ? [...SEED_MOGADISHU_DISTRICTS] : [],
-    }))
-  );
-  logger.info(`[locations] Added ${SEED_CITIES.length} starting cities`);
+  if ((await City.estimatedDocumentCount()) === 0) {
+    await City.insertMany(
+      SEED_CITIES.map((name) => ({ name, nameKey: key(name), neighborhoods: [...SEED_NEIGHBORHOODS[name]] }))
+    );
+    await migrations().updateOne(
+      { _id: NEIGHBORHOODS_VERSION },
+      { $set: { appliedAt: new Date() } },
+      { upsert: true }
+    );
+    logger.info(`[locations] Added ${SEED_CITIES.length} starting cities`);
+    return;
+  }
+
+  if (await migrations().findOne({ _id: NEIGHBORHOODS_VERSION })) return;
+  let added = 0;
+  for (const [name, neighborhoods] of Object.entries(SEED_NEIGHBORHOODS)) {
+    const city = await City.findOne({ nameKey: key(name) });
+    if (!city) continue;
+    const have = new Set(city.neighborhoods.map(key));
+    const missing = neighborhoods.filter((n) => !have.has(key(n)));
+    if (missing.length === 0) continue;
+    await City.updateOne({ _id: city._id }, { $push: { neighborhoods: { $each: missing } } });
+    added += missing.length;
+  }
+  await migrations().updateOne({ _id: NEIGHBORHOODS_VERSION }, { $set: { appliedAt: new Date() } }, { upsert: true });
+  logger.info(`[locations] ${NEIGHBORHOODS_VERSION}: added ${added} neighborhoods`);
 }
 
 /**
@@ -80,6 +107,25 @@ export async function addNeighborhood(id: string, name: string): Promise<ICity> 
   await city.save();
   city.neighborhoods.sort(byName);
   return city;
+}
+
+/**
+ * Used when a business posts a listing: returns the city's stored spelling of the
+ * neighborhood, adding it to the city's list first if it's new.
+ */
+export async function ensureNeighborhood(cityName: string, name: string): Promise<string> {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  const city = await City.findOne({ nameKey: key(cityName) });
+  if (!city) return trimmed;
+  const existing = city.neighborhoods.find((n) => key(n) === key(trimmed));
+  if (existing) return existing;
+  // $push only if still missing, in case two listings add the same name at once.
+  await City.updateOne(
+    { _id: city._id, neighborhoods: { $not: { $regex: `^${escapeRegex(trimmed)}$`, $options: "i" } } },
+    { $push: { neighborhoods: trimmed } }
+  );
+  logger.info(`[locations] Added neighborhood ${trimmed} to ${city.name} from a listing`);
+  return trimmed;
 }
 
 export async function removeNeighborhood(id: string, name: string): Promise<ICity> {
