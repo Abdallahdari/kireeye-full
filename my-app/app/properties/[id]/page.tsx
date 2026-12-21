@@ -11,8 +11,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const property = await getProperty(id);
   if (!property) return { title: "Listing not found — Guryo" };
 
-  const price = isForSale(property) ? `${formatUsd(property.price)} for sale` : `${formatUsd(property.price)}/month`;
-  const title = `${property.neighborhood}, ${property.city} · ${price} — Guryo`;
+  const forSale = isForSale(property);
+  const price = forSale ? formatUsd(property.price) : `${formatUsd(property.price)}/bishii`;
+  // Leads with the Somali phrase people search, e.g. "Guri kiro ah Hodan, Mogadishu".
+  const kind = forSale ? "Guri iib ah" : "Guri kiro ah";
+  const title = `${kind} ${property.neighborhood}, ${property.city} · ${price} — Guryo`;
   return {
     title,
     description: property.description.slice(0, 160),

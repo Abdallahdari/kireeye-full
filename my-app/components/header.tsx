@@ -8,6 +8,7 @@ import {
   Building2,
   ChevronDown,
   CircleHelp,
+  Info,
   LayoutDashboard,
   LifeBuoy,
   Mail,
@@ -111,6 +112,13 @@ export function Header() {
       tone: "bg-sky-100 text-sky-600",
       label: t("nav.howItWorks"),
       description: t("nav.howItWorksDesc"),
+    },
+    {
+      href: "/about",
+      icon: Info,
+      tone: "bg-zinc-100 text-zinc-700",
+      label: t("nav.about"),
+      description: t("nav.aboutDesc"),
     },
     {
       href: "/blog",

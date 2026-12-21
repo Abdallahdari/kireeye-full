@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { BlogList } from "@/components/blog-list";
 
 export const metadata: Metadata = {
-  title: "Blog — Guryo",
-  description: "Renting tips, neighborhood guides and news from the Guryo team.",
+  title: "Talooyin kiro iyo hagayaal xaafadeed — Guryo Blog",
+  description:
+    "Talooyin ku saabsan kiraysiga guri, hagayaal xaafadeed iyo wararka Guryo. Renting tips, neighborhood guides and news from the Guryo team.",
 };
 
 export default function BlogPage() {
