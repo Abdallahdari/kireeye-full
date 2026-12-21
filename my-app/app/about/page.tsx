@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { AboutView } from "./about-view";
 
 export const metadata: Metadata = {
-  title: "About Guryo — Finding a home in Somalia, made simple",
+  title: "Nagu saabsan Guryo — Raadinta guri kiro ah oo fudud | About Guryo",
   description:
-    "Why Guryo exists: the problems with finding a house to rent or buy in Somalia, how Guryo solves them, and who built it.",
+    "Sababta aan u dhisnay Guryo: dhibaatooyinka raadinta guri kiro ah ama iib ah ee Soomaaliya iyo sida aan u xallinnay. Why Guryo exists, how it makes finding a house to rent in Somalia simple, and who built it.",
 };
 
 export default function AboutPage() {

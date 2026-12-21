@@ -18,9 +18,9 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_TITLE = "Guryo — Houses for rent and sale in Somalia | Guryo kiro";
+const SITE_TITLE = "Guryo — Guri kiro ah iyo iib ah Soomaaliya | Houses for rent in Somalia";
 const SITE_DESCRIPTION =
-  "Guryo: find houses and apartments for rent (kiro) and for sale in Mogadishu, Hargeisa, Garowe and across Somalia, posted by approved businesses. Raadi guryo kiro iyo iib ah.";
+  "Raadi guri kiro ah ama iib ah oo Muqdisho, Hargeysa, Garoowe iyo Soomaaliya oo dhan ah, kana yimid ganacsiyo la hubiyay. Find houses and apartments for rent (kiro) and for sale across Somalia on Guryo.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -52,7 +52,7 @@ const STRUCTURED_DATA = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: "Guryo",
-      alternateName: ["Guryo kiro", "Guryo Somalia"],
+      alternateName: ["Guryo kiro", "Guryo Somalia", "Guryo Soomaaliya"],
       url: SITE_URL,
       inLanguage: ["so", "en"],
     },
