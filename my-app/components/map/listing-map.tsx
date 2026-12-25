@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { Loader2, MapPinned, Navigation2 } from "lucide-react";
+import { Check, Copy, Loader2, MapPinned, Navigation2, Send } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { loadMapLibre } from "@/lib/maplibre";
 import { cn } from "@/lib/cn";
@@ -19,6 +19,7 @@ import {
   formatDistance,
   nearbyKindOf,
   northOf,
+  pinUrl,
   walkingMinutes,
   type LatLng,
   type NearbyKind,
@@ -30,9 +31,10 @@ const LIST_LIMIT = 6;
 
 /**
  * The listing's location: a pin with 500 m and 1 km rings, nearby places as
- * coloured dots, and chips under the map to filter them by kind.
+ * coloured dots, and chips under the map to filter them by kind. The exact spot
+ * can be sent to someone else, such as a friend or a driver.
  */
-export function ListingMap({ location }: { location: LatLng }) {
+export function ListingMap({ location, place }: { location: LatLng; place: string }) {
   const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -210,6 +212,8 @@ export function ListingMap({ location }: { location: LatLng }) {
         </a>
       </div>
 
+      <ShareLocation location={location} place={place} />
+
       {places === null && !failed ? (
         <p className="flex items-center gap-2 text-sm text-zinc-500">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -263,6 +267,50 @@ export function ListingMap({ location }: { location: LatLng }) {
           </ul>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function ShareLocation({ location, place }: { location: LatLng; place: string }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const link = pinUrl(location);
+
+  function sendOnWhatsApp() {
+    const text = `${place}\n${t("property.shareExactSpot")}: ${link}\n${window.location.origin}${window.location.pathname}`;
+    // No number in the address, so WhatsApp asks who to send it to.
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+      window.setTimeout(() => setCopied(null), 2500);
+    } catch {
+      // Some browsers refuse; show the link so it can be copied by hand.
+      setCopied("no");
+    }
+  }
+
+  const button =
+    "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600";
+
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+      <h3 className="font-semibold text-zinc-900">{t("property.shareTitle")}</h3>
+      <p className="mt-0.5 text-sm text-zinc-600">{t("property.shareSubtitle")}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={sendOnWhatsApp} className={cn(button, "bg-[#16202B] text-white hover:bg-black")}>
+          <Send className="h-4 w-4" />
+          {t("property.shareWhatsApp")}
+        </button>
+        <button type="button" onClick={copy} className={cn(button, "border border-zinc-200 text-zinc-800 hover:bg-zinc-50")}>
+          {copied === "yes" ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+          <span aria-live="polite">{copied === "yes" ? t("property.locationCopied") : t("property.copyLocation")}</span>
+        </button>
+      </div>
+      {copied === "no" && <p className="mt-2 text-sm break-all text-zinc-700 select-all">{link}</p>}
     </div>
   );
 }

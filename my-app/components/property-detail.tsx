@@ -199,7 +199,7 @@ export function PropertyDetail({ property }: { property: Property }) {
               </p>
               {property.location && (
                 <div className="mt-4">
-                  <ListingMap location={property.location} />
+                  <ListingMap location={property.location} place={`${property.neighborhood}, ${property.city}`} />
                 </div>
               )}
             </section>

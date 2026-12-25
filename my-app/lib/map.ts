@@ -135,6 +135,11 @@ export function northOf(center: LatLng, radiusM: number): LatLng {
   return { lat: center.lat + radiusM / 111_320, lng: center.lng };
 }
 
+/** Opens Google Maps with a pin on exactly this spot, on any phone. */
+export function pinUrl(point: LatLng): string {
+  return `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`;
+}
+
 export function directionsUrl(point: LatLng): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}`;
 }
