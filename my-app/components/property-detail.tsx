@@ -86,53 +86,53 @@ export function PropertyDetail({ property }: { property: Property }) {
           {t("property.backToAll")}
         </Link>
 
-        {/* Gallery */}
-        <div className="flex flex-col gap-3">
-          <div className="relative h-64 overflow-hidden rounded-2xl bg-zinc-100 sm:h-80 lg:h-[360px]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- served by our own backend via the /api rewrite */}
-            <img
-              src={property.images[activeImage]}
-              alt={`${property.neighborhood}, ${property.city} — ${activeImage + 1}`}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <span
-              className={cn(
-                "absolute left-4 top-4 rounded-md px-2.5 py-1 text-xs font-bold tracking-wide text-white",
-                forSale ? "bg-[#0F2A3F]" : "bg-rose-600",
-              )}
-            >
-              {forSale ? t("listings.forSale") : t("listings.forRent")}
-            </span>
-            {property.images.length > 1 && (
-              <span className="absolute bottom-3 right-3 rounded-full bg-zinc-900/70 px-3 py-1 text-xs font-medium text-white">
-                {activeImage + 1}/{property.images.length}
-              </span>
-            )}
-          </div>
-          {property.images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {property.images.map((src, i) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => setActiveImage(i)}
-                  aria-label={t("listings.showImage", { n: i + 1 })}
-                  aria-pressed={i === activeImage}
-                  className={cn(
-                    "h-20 w-28 shrink-0 overflow-hidden rounded-xl border-2 transition-colors",
-                    i === activeImage ? "border-rose-500" : "border-transparent opacity-70 hover:opacity-100"
-                  )}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+            {/* Gallery */}
+            <div className="flex flex-col gap-3">
+              <div className="relative h-56 overflow-hidden rounded-2xl bg-zinc-100 sm:h-72">
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by our own backend via the /api rewrite */}
+                <img
+                  src={property.images[activeImage]}
+                  alt={`${property.neighborhood}, ${property.city} — ${activeImage + 1}`}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+                <span
+                  className={cn(
+                    "absolute left-4 top-4 rounded-md px-2.5 py-1 text-xs font-bold tracking-wide text-white",
+                    forSale ? "bg-[#0F2A3F]" : "bg-rose-600",
+                  )}
+                >
+                  {forSale ? t("listings.forSale") : t("listings.forRent")}
+                </span>
+                {property.images.length > 1 && (
+                  <span className="absolute bottom-3 right-3 rounded-full bg-zinc-900/70 px-3 py-1 text-xs font-medium text-white">
+                    {activeImage + 1}/{property.images.length}
+                  </span>
+                )}
+              </div>
+              {property.images.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {property.images.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setActiveImage(i)}
+                      aria-label={t("listings.showImage", { n: i + 1 })}
+                      aria-pressed={i === activeImage}
+                      className={cn(
+                        "h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-colors",
+                        i === activeImage ? "border-rose-500" : "border-transparent opacity-70 hover:opacity-100"
+                      )}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Heading */}
             <div>
               <p className="text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
